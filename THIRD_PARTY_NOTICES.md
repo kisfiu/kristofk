@@ -31,7 +31,7 @@ SOFTWARE.
 
 ## three.js
 
-3D rendering of the Pipeline Pinball table. https://github.com/mrdoob/three.js
+3D rendering of the Pipeline Pinball table, the Globe and the Mobile Version phone. https://github.com/mrdoob/three.js
 
 ```
 The MIT License
@@ -96,3 +96,8 @@ OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
 TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
+
+## Studio Small 09 HDRI (Poly Haven)
+
+Studio lighting for the Mobile Version phone (`src/assets/razr/studio_small_09_1k.hdr`).
+https://polyhaven.com/a/studio_small_09 — CC0 1.0 (public domain), no attribution required.

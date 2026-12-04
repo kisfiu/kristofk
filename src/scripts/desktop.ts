@@ -79,6 +79,15 @@ function show(w: HTMLElement) {
 export function open(id: string) {
   const w = win(id);
   if (!w) return;
+  if (w instanceof HTMLDialogElement) {
+    // a full-screen app (the Mobile Version): a modal dialog, no taskbar button; closing it clears the hash
+    if (!w.open) {
+      w.showModal();
+      w.addEventListener("close", () => history.replaceState(null, "", location.pathname), { once: true });
+    }
+    history.replaceState(null, "", `#${id}`);
+    return;
+  }
   if (w.hidden) {
     if (!taskFor(w)) {
       const b = document.createElement("button");
@@ -708,6 +717,8 @@ function showBalloon(i: number) {
   const b = balloonsFor(role())[i];
   // never pop up over the boot or welcome screen
   if (!b || !balloon.showPopover || root.dataset.boot || root.dataset.welcome) return;
+  // nor over a full-screen app (the Mobile Version): try again later
+  if (document.querySelector('dialog[id^="win-"][open]')) return startBalloons(30_000);
   store.set(sessionStorage, "kk-balloon", String(i + 1));
   balloon.querySelector("[data-title]")!.textContent = b.title;
   const text = balloon.querySelector<HTMLElement>("[data-text]")!;

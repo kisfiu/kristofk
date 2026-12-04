@@ -2981,4 +2981,88 @@
       transition: none !important;
     }
   }
+
+  /* ---------- razr (the Mobile Version: a full-screen 3D flip phone, components/Razr.astro) ---------- */
+  .razr {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: #cfd6e0;
+    font: 14px / 1.4 var(--font);
+    background: radial-gradient(ellipse at 50% 40%, #3a3f4a 0%, #15171c 70%);
+  }
+  .razr::backdrop {
+    background: #15171c;
+  }
+  .razr-stage,
+  .razr-stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .razr-stage canvas {
+    display: block;
+    touch-action: none;
+    outline: none;
+  }
+  .razr-stage canvas:focus-visible {
+    box-shadow: inset 0 0 0 3px #3d9bff;
+  }
+  .razr-bar {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .razr-hint {
+    opacity: 0.75;
+  }
+  .razr-loading {
+    position: absolute;
+    inset: 45% 0 auto;
+    margin: 0;
+    text-align: center;
+    font-size: 16px;
+  }
+  .razr button {
+    min-width: 0;
+    min-height: 0;
+    padding: 8px 16px;
+    font: inherit;
+    color: #e8edf3;
+    background: #252a33;
+    border: 1px solid #5a6270;
+    border-radius: 8px;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  .razr button:hover {
+    background: #303744;
+  }
+  .razr button:focus-visible {
+    outline: 2px solid #3d9bff;
+    outline-offset: 2px;
+  }
+  .razr-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 18px !important;
+    line-height: 1 !important;
+  }
+  @media (max-width: 600px) {
+    .razr-hint {
+      display: none;
+    }
+  }
 }

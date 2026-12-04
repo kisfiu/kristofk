@@ -11,6 +11,7 @@ import Icons from "../components/Icons.astro";
 import Internet from "../components/Internet.astro";
 import Pinball from "../components/Pinball.astro";
 import Pipeline from "../components/Pipeline.astro";
+import Razr from "../components/Razr.astro";
 import Solitaire from "../components/Solitaire.astro";
 import Spider from "../components/Spider.astro";
 import Sweeper from "../components/Sweeper.astro";
@@ -19,7 +20,9 @@ import Window from "../components/Window.astro";
 const items = (await getCollection("items")).sort((a, b) => a.data.order - b.data.order);
 const inPlace = (p: string) => items.filter((i) => i.data.parent === p);
 const windows = await Promise.all(
-  items.filter((i) => !i.data.opens).map(async (i) => ({ ...i, Content: (await render(i)).Content })),
+  items
+    .filter((i) => !i.data.opens && i.data.app !== "razr")
+    .map(async (i) => ({ ...i, Content: (await render(i)).Content })),
 );
 const desktop = inPlace("desktop");
 const users = [
@@ -146,6 +149,7 @@ const description =
           )}
         </Window>
       ))}
+      <Razr />
       <Window id="cv" title="Kristof-Kovacs-CV.pdf - KK Reader" icon="resume" width={780}>
         <div class="pdf-viewer">
           <div class="pdf-bar">

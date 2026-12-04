@@ -31,6 +31,7 @@ const items = defineCollection({
         "hearts",
         "pinball",
         "globe",
+        "razr",
       ])
       .optional(),
     width: z.number().default(460),

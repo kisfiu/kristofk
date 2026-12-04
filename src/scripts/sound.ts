@@ -1,6 +1,7 @@
 // Tiny Web Audio beeps for the games, no sound files. Off until the player turns it on; one switch for all games.
-type Kind = "knock" | "thud" | "pop" | "scrape" | "ding" | "error" | "fanfare";
+type Kind = "key" | "knock" | "thud" | "pop" | "scrape" | "ding" | "error" | "fanfare";
 const NOTES: Record<Kind, [freq: number, ms: number, wave: OscillatorType][]> = {
+  key: [[1200, 40, "square"]],
   knock: [[220, 50, "square"]],
   thud: [[90, 120, "triangle"]],
   pop: [[880, 40, "sine"]],

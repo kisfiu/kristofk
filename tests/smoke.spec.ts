@@ -110,6 +110,7 @@ test("every desktop icon and folder item opens its window", async ({ page, isMob
     "Internet",
     "Weather",
     "Globe",
+    "Mobile Version",
     "Recycle Bin",
     "Games",
   ];
@@ -129,6 +130,13 @@ test("every desktop icon and folder item opens its window", async ({ page, isMob
   };
   for (const name of desktop) {
     await openIcon(page, name, isMobile);
+    if (name === "Mobile Version") {
+      // a full-screen phone instead of a window: Esc takes you back to the desktop
+      await expect(page.getByRole("dialog", { name })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name })).toBeHidden();
+      continue;
+    }
     const win = page.locator(".window.active");
     await expect(win).toBeVisible();
     for (const child of folders[name] ?? []) {
@@ -147,6 +155,28 @@ test("every desktop icon and folder item opens its window", async ({ page, isMob
   }
   await expect(page.locator(".window:not([hidden])")).toHaveCount(0);
   await expect(page.locator("#tasks button")).toHaveCount(0);
+});
+
+test("the Mobile Version is the site on a 3D flip phone, driven by its keys", async ({ page, isMobile }) => {
+  test.slow(); // building the phone takes seconds on a CI machine without a GPU
+  await skipBoot(page);
+  await openIcon(page, "Mobile Version", isMobile);
+  const phone = page.getByRole("dialog", { name: "Mobile Version" });
+  const status = phone.locator("[data-status]"); // the screen's text for screen readers (the screen is a canvas)
+  await expect(status).toContainText("Phone idle", { timeout: 30_000 });
+  await expect(phone.getByRole("button", { name: "Close phone" })).toBeVisible(); // it flips open by itself
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("Menu: 1. Resume");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(status).toContainText("City: Budapest, Hungary");
+  await page.keyboard.press("Backspace");
+  await expect(status).toHaveText("Menu: 2. Contacts");
+  await page.keyboard.press("3");
+  await expect(status).toContainText("Messages: Youngest Rotary");
+  await page.keyboard.press("Escape");
+  await expect(phone).toBeHidden();
+  await expect(page).not.toHaveURL(/#mobile/);
 });
 
 test("the Globe sets a country's landscape as wallpaper, and Hortobágy comes back", async ({ page, isMobile }) => {

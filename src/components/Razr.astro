@@ -1,0 +1,85 @@
+---
+// The Mobile Version: a full-screen 3D flip phone whose OS is this site. The menu is built here, at build time, from
+// the same Markdown items the desktop shows (no second copy of any text). Model: razr-model.ts, scene and keys:
+// razr-3d.ts, OS: razr-os.ts (+ test), screens: razr-draw.ts. three.js loads on first open.
+import { getCollection } from "astro:content";
+import { type PhoneNode, toText } from "../scripts/razr-os";
+
+const items = (await getCollection("items")).sort((a, b) => a.data.order - b.data.order);
+const by = (id: string) => {
+  const item = items.find((i) => i.id === id);
+  if (!item) throw new Error(`Razr menu: no item "${id}"`);
+  return item;
+};
+const name = (id: string) => by(id).data.label ?? by(id).data.title;
+// the resume's "Open CV (PDF)" buttons don't work on a phone screen; the CV is in Web instead
+const text = (id: string) => toText((by(id).rendered?.html ?? "").replace(/<p class="pdf">[\s\S]*?<\/p>/, ""));
+const page = (id: string, label = name(id)): PhoneNode => ({ label, icon: by(id).data.icon, text: text(id) });
+const folder = (id: string): PhoneNode => ({
+  label: name(id),
+  icon: by(id).data.icon,
+  items: items
+    .filter((c) => c.data.parent === by(id).data.folder && !c.data.opens && !c.data.app)
+    .map((c) => page(c.id)),
+});
+// readme.txt's fun facts arrive as text messages
+const facts = text("readme")
+  .split("\n* ")
+  .slice(1)
+  .map((f) => f.replace(/\s*\n\s*/g, " "));
+const short = (s: string) => (s.length > 22 ? `${s.slice(0, 21).trimEnd()}…` : s);
+// every link on the site once; "Facebook" alone is ambiguous, so links from a page carry its name
+const plain = new Set(["resume", "address-book", "internet"]);
+const links = new Map<string, string>();
+for (const i of items)
+  for (const l of i.data.links)
+    if (!links.has(l.href)) links.set(l.href, plain.has(i.id) ? l.label : `${name(i.id)}: ${l.label}`);
+
+const menu: PhoneNode[] = [
+  page("resume", "Resume"),
+  page("address-book", "Contacts"),
+  { label: "Messages", icon: "text", items: facts.map((f) => ({ label: short(f), icon: "text", text: f })) },
+  folder("hobbies"),
+  folder("ngos"),
+  page("side-projects"),
+  page("travel"),
+  {
+    label: "Web",
+    icon: "globe",
+    items: [
+      { label: "My CV (PDF)", icon: "resume", href: "Kristof-Kovacs-CV.pdf" },
+      ...[...links].map(([href, label]) => ({ label, href })),
+    ],
+  },
+  { label: "Settings", icon: "phone", items: [{ label: "Key tones", action: "tones" }] },
+];
+const json = JSON.stringify(menu).replace(/</g, "\\u003c");
+---
+<dialog id="win-mobile" class="razr" aria-labelledby="razr-title">
+  <h2 id="razr-title" class="visually-hidden">Mobile Version</h2>
+  <p class="razr-loading" data-loading>Loading the phone…</p>
+  <div class="razr-stage" data-stage>
+    <canvas
+      tabindex="0"
+      autofocus
+      aria-label="A 3D flip phone running this site. Use its keys, or the arrow keys, Enter and Backspace."
+      aria-describedby="razr-status"></canvas>
+  </div>
+  <div class="razr-bar">
+    <button type="button" data-flip>Open phone</button>
+    <span class="razr-hint">Drag to turn · scroll to zoom · click the keys, or use the arrow keys, Enter and Backspace</span>
+  </div>
+  <button type="button" class="razr-close" data-close aria-label="Back to the desktop">✕</button>
+  <p id="razr-status" class="visually-hidden" aria-live="polite" data-status></p>
+  <script type="application/json" data-menu is:inline set:html={json} />
+</dialog>
+<script>
+  import { whenOpen } from "../scripts/lazy";
+
+  const dialog = document.getElementById("win-mobile") as HTMLDialogElement;
+  dialog.querySelector("[data-close]")!.addEventListener("click", () => dialog.close());
+  const menu = JSON.parse(dialog.querySelector("[data-menu]")!.textContent!);
+  whenOpen(dialog.querySelector<HTMLElement>("[data-stage]")!, () =>
+    import("../scripts/razr-3d").then((m) => m.initRazr(dialog, menu)),
+  );
+</script>
