@@ -1,5 +1,6 @@
 // Internet Reversi inside the KK Game Zone: Jenkins (Black) against GitLab CI (White).
 import {
+  arrowKey,
   BLACK,
   botMove,
   cellName,
@@ -128,12 +129,8 @@ export function startReversi(host: HTMLElement, api: ZoneApi): () => void {
     if (c) void tryMove(Number(c.dataset.i), (e as MouseEvent).detail === 0);
   });
   host.querySelector(".rv-board")!.addEventListener("keydown", (e) => {
-    const k = (e as KeyboardEvent).key;
-    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 };
-    if (!(k in step)) return;
-    e.preventDefault();
-    const n = focus + step[k];
-    if (n < 0 || n > 63 || (Math.abs(step[k]) === 1 && Math.floor(n / 8) !== Math.floor(focus / 8))) return;
+    const n = arrowKey(e as KeyboardEvent, focus);
+    if (n === null) return;
     focus = n;
     render();
     cells[focus].focus();

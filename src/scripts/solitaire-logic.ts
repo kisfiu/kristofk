@@ -1,5 +1,5 @@
 // Solitaire: Windows XP Klondike rules and scoring (Standard, Vegas, None; Draw One / Draw Three). Pure, no DOM.
-import { type Card, deck, red, shuffle } from "./cards";
+import { type Card, deck, red, shuffle, top } from "./cards";
 
 export type Scoring = "standard" | "vegas" | "none";
 export interface Options {
@@ -71,7 +71,6 @@ function add(g: Game, standard: number, vegas = 0) {
   else if (g.opts.scoring === "vegas") g.score += vegas;
 }
 
-export const top = <T>(a: T[]) => a[a.length - 1];
 export const pileCards = (g: Game, p: Pile): Card[] =>
   p.kind === "stock" ? g.stock : p.kind === "waste" ? g.waste : p.kind === "found" ? g.found[p.i] : g.tab[p.i];
 
@@ -102,8 +101,8 @@ export function canPlace(g: Game, cards: Card[], to: Pile): boolean {
   const c = cards[0];
   if (!c) return false;
   if (to.kind === "found") {
-    const f = g.found[to.i];
-    return cards.length === 1 && (f.length ? top(f).suit === c.suit && top(f).rank === c.rank - 1 : c.rank === 1);
+    const f = top(g.found[to.i]);
+    return cards.length === 1 && (f ? f.suit === c.suit && f.rank === c.rank - 1 : c.rank === 1);
   }
   if (to.kind !== "tab") return false;
   const t = top(g.tab[to.i]);
@@ -118,7 +117,7 @@ export function grab(g: Game, from: Pile, index?: number): Card[] {
     const i = index ?? p.length - 1;
     return p[i]?.up ? p.slice(i) : [];
   }
-  return from.kind === "stock" || !p.length ? [] : [top(p)];
+  return from.kind === "stock" ? [] : p.slice(-1);
 }
 
 export function move(g: Game, from: Pile, index: number | undefined, to: Pile, keepUndo = false): boolean {
@@ -150,7 +149,7 @@ const foundationFor = (g: Game, c: Card) => g.found.findIndex((_, i) => canPlace
 /** Double-click / right-click: send the top card of `from` to its foundation. */
 export function toFoundation(g: Game, from: Pile, keepUndo = false): boolean {
   const c = grab(g, from)[0];
-  if (!c || (from.kind === "tab" && c !== top(g.tab[from.i]))) return false;
+  if (!c) return false;
   const i = foundationFor(g, c);
   return i >= 0 && move(g, from, undefined, { kind: "found", i }, keepUndo);
 }

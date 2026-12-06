@@ -11,11 +11,12 @@ import {
   legal,
   newGame,
   PLACE,
-  pass,
   passOf,
   passTo,
   places,
   play,
+  receive,
+  togglePick,
   whyNot,
 } from "./hearts-logic";
 import { beep } from "./sound";
@@ -26,7 +27,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function startHearts(host: HTMLElement, api: ZoneApi): () => void {
   const g: Hearts = newGame();
-  /** Passing: the cards picked (up to three). Playing: the card clicked, waiting for Play. */
+  /** The cards picked to pass (up to three). */
   let picked: number[] = [];
   let received: number[] = [];
 
@@ -44,6 +45,8 @@ export function startHearts(host: HTMLElement, api: ZoneApi): () => void {
       ),
     raised: () => new Set([...picked, ...received]),
     picked: () => new Set(picked),
+    play: playCard,
+    canPlay: () => !received.length,
     onAuto: () => autoMove(),
     history: () =>
       sheet(
@@ -66,7 +69,6 @@ export function startHearts(host: HTMLElement, api: ZoneApi): () => void {
         api.chat(o, ["Argh!", "Uh-oh.", ":-("][Math.floor(Math.random() * 3)]);
     },
     yourTurn() {
-      picked = [];
       button("Play", false);
       api.status(
         g.firstTrick && !g.trick.length
@@ -111,11 +113,8 @@ export function startHearts(host: HTMLElement, api: ZoneApi): () => void {
   }
 
   function passNow() {
-    const before = new Set(g.hands[0].map((c) => c.id));
-    const mine = g.hands[0].filter((c) => picked.includes(c.id));
-    pass(g, [mine, botPass(g.hands[1]), botPass(g.hands[2]), botPass(g.hands[3])]);
+    received = receive(g, picked);
     picked = [];
-    received = g.hands[0].filter((c) => !before.has(c.id)).map((c) => c.id);
     button("OK", true);
     api.status("These are the cards passed to you. Press OK to accept them.");
     t.render();
@@ -149,7 +148,6 @@ export function startHearts(host: HTMLElement, api: ZoneApi): () => void {
       api.status(whyNot(g, card));
       return;
     }
-    picked = [];
     t.played();
   }
 
@@ -180,29 +178,17 @@ export function startHearts(host: HTMLElement, api: ZoneApi): () => void {
     api.end(`${pl[0] === 0 ? "You win!" : `${name(order[0])} wins.`}\n\n${placings}`);
   }
 
-  /* ---------- Input ---------- */
+  /* ---------- Input (passing; cardTable plays the cards) ---------- */
   $("[data-hand]").addEventListener("click", (e) => {
     const b = (e.target as Element).closest<HTMLElement>("[data-card]");
-    if (!b || t.stopped) return;
-    const id = Number(b.dataset.card);
-    if (g.phase === "pass" && !received.length) {
-      picked = picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < 3 ? [...picked, id] : picked;
-      act.disabled = picked.length !== 3;
-      return t.mark();
-    }
-    if (g.phase !== "play" || g.turn !== 0 || t.busy || received.length) return;
-    const card = g.hands[0].find((c) => c.id === id)!;
-    // the second click of a double-click plays the card
-    if (e.detail >= 2 && picked[0] === id) return playCard(card);
-    picked = [id];
-    act.disabled = false;
+    if (!b || t.stopped || g.phase !== "pass" || received.length) return;
+    picked = togglePick(picked, Number(b.dataset.card));
+    act.disabled = picked.length !== 3;
     t.mark();
   });
   act.addEventListener("click", () => {
-    if (g.phase === "pass" && !received.length && picked.length === 3) return passNow();
-    if (received.length) return accept();
-    const card = g.hands[0].find((c) => c.id === picked[0]);
-    if (card && g.turn === 0 && !t.busy) playCard(card);
+    if (g.phase === "pass" && !received.length && picked.length === 3) passNow();
+    else if (received.length) accept();
   });
 
   deal();

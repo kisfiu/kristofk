@@ -7,7 +7,7 @@ export function whenOpen(el: HTMLElement, start: () => unknown) {
     Promise.resolve()
       .then(start)
       .catch(() => {
-        el.textContent = "Couldn't load the game. Reload the page to play.";
+        el.textContent = "Couldn't load this. Reload the page to try again.";
       });
   if (!win || shown()) return void run();
   const mo = new MutationObserver(() => {
@@ -17,3 +17,6 @@ export function whenOpen(el: HTMLElement, start: () => unknown) {
   });
   mo.observe(win, { attributes: true, attributeFilter: ["hidden", "open"] });
 }
+
+/** three.js logs an error before it throws without WebGL, so the 3D windows check first and say so plainly. */
+export const webgl = () => !!document.createElement("canvas").getContext("webgl2");

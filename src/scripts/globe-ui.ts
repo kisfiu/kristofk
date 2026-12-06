@@ -30,6 +30,7 @@ import worldUrl from "world-atlas/countries-50m.json?url";
 import { store, wallpaper } from "./desktop";
 import { type Country, countryAt, HOME, type Place, placeAt, places, polygons, visited, where } from "./globe-logic";
 import { racka } from "./helper";
+import { webgl } from "./lazy";
 
 const W = 4096;
 const H = 2048;
@@ -45,6 +46,10 @@ export async function initGlobe(el: HTMLElement) {
   const tip = el.querySelector<HTMLElement>("[data-tip]")!;
   const status = el.querySelector<HTMLElement>("[data-status]")!;
   const pick = el.querySelector<HTMLSelectElement>("[data-pick]")!;
+  if (!webgl()) {
+    status.textContent = "This browser can't draw the 3D globe (WebGL is off).";
+    return;
+  }
 
   const topo = await (await fetch(worldUrl)).json();
   // biome-ignore lint/suspicious/noExplicitAny: world-atlas ships untyped JSON
@@ -305,20 +310,30 @@ export async function initGlobe(el: HTMLElement) {
   });
   el.querySelector("[data-home]")!.addEventListener("click", () => go(HOME));
 
+  const said = (x: Place) =>
+    x === HOME
+      ? "Back home in Hungary: this is the Hortobágy puszta, the usual wallpaper."
+      : `This is ${where(x)}! Kristóf has been here. Look behind the window: the wallpaper is now ${x.name}.`;
   function go(x: Place) {
     picked = x;
     pick.value = x.id;
     controls.autoRotate = false;
     paint();
     flyTo(x);
-    const text =
-      x === HOME
-        ? "Back home in Hungary: this is the Hortobágy puszta, the usual wallpaper."
-        : `This is ${where(x)}! Kristóf has been here. Look behind the window: the wallpaper is now ${x.name}.`;
+    const text = said(x);
     status.textContent = text;
     wallpaper(x === HOME ? undefined : x.id);
     racka(text, x === HOME ? [] : [["Back to Hortobágy", () => go(HOME)]]);
   }
+  // the desktop's own reset (or any other wallpaper change): follow it; the Globe's own picks already match
+  document.addEventListener("kk-place", (e) => {
+    const id = (e as CustomEvent<string>).detail;
+    if (id === (picked && picked !== HOME ? picked.id : "")) return;
+    picked = places.find((x) => x.id === id) ?? HOME;
+    pick.value = picked.id;
+    paint();
+    status.textContent = said(picked);
+  });
 
   status.textContent = `${visited.size} countries in gold. Drag to turn the globe, scroll to zoom, click a gold one.`;
   racka(

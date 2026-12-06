@@ -115,3 +115,13 @@ export function botMove(b: Uint8Array, s: Side, skill: 0 | 1 | 2, rnd: () => num
 }
 
 export const cellName = (i: number) => `${"abcdefgh"[i % 8]}${8 - Math.floor(i / 8)}`;
+
+const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 };
+/** Arrow keys move the focus round an 8×8 board (Reversi and Checkers): the new cell, or null when it doesn't move. */
+export function arrowKey(e: { key: string; preventDefault(): void }, focus: number): number | null {
+  const step = ARROWS[e.key];
+  if (!step) return null;
+  e.preventDefault();
+  const n = focus + step;
+  return n < 0 || n > 63 || (Math.abs(step) === 1 && Math.floor(n / 8) !== Math.floor(focus / 8)) ? null : n;
+}

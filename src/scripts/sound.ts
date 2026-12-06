@@ -28,6 +28,8 @@ try {
   on = localStorage.getItem(KEY) === "on";
 } catch {}
 let ctx: AudioContext | null = null;
+/** The one AudioContext for every game, made on the first sound. */
+export const audio = () => (ctx ??= new AudioContext());
 
 export const soundOn = () => on;
 
@@ -40,20 +42,26 @@ export function toggleSound() {
   return on;
 }
 
+/** One note on the shared AudioContext, `at` seconds from now. It ignores the kk-sound switch: beep checks it, Pinball has its own. */
+export function tone(freq: number, ms: number, wave: OscillatorType, at = 0, vol = 0.07) {
+  const c = audio();
+  const t = c.currentTime + at;
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = wave;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
+  o.connect(g).connect(c.destination);
+  o.start(t);
+  o.stop(t + ms / 1000);
+}
+
 export function beep(kind: Kind) {
   if (!on) return;
-  ctx ??= new AudioContext();
-  let t = ctx.currentTime;
+  let at = 0;
   for (const [freq, ms, wave] of NOTES[kind]) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = wave;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.08, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
-    o.connect(g).connect(ctx.destination);
-    o.start(t);
-    o.stop(t + ms / 1000);
-    t += ms / 1000;
+    tone(freq, ms, wave, at, 0.08);
+    at += ms / 1000;
   }
 }

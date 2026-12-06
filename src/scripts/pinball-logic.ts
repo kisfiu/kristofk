@@ -16,7 +16,7 @@ export const RANKS = [
 export const MULTIPLIERS = [1, 2, 3, 5, 10] as const;
 export const BANKS = ["BUILD", "TEST", "DEPLOY"] as const;
 export type Bank = (typeof BANKS)[number];
-export const BALLS = 3;
+const BALLS = 3;
 /** Seconds after the launch in which a drain gives the ball back. */
 export const BALL_SAVE = 15;
 /** Seconds after a tilt before the ball is drained anyway. */
@@ -60,14 +60,14 @@ export const TICKETS = [
 type TicketEvent = (typeof TICKETS)[number]["on"];
 
 /** Plunger: strength builds one step every 0.025 s while the key is held, up to a maximum. */
-export const PLUNGE_STEP = 0.025;
-export const PLUNGE_STEPS = 40;
+const PLUNGE_STEP = 0.025;
+const PLUNGE_STEPS = 40;
 /** Launch speed range (table units per second) at no and at full strength. */
-export const LAUNCH = [12, 34] as const;
+const LAUNCH = [12, 34] as const;
 
 /** Each nudge adds this to the tilt meter, which drains by TILT_DECAY a second. */
-export const NUDGE = 0.4;
-export const TILT_DECAY = 0.25;
+const NUDGE = 0.4;
+const TILT_DECAY = 0.25;
 
 export interface Player {
   score: number;
@@ -307,7 +307,7 @@ export function hit(g: Game, h: Hit): string[] {
   return msgs;
 }
 
-export type TiltLevel = "ok" | "careful" | "tilt";
+type TiltLevel = "ok" | "careful" | "tilt";
 
 /** One shove of the table at time `now` (seconds). Above 0.5: careful; above 1.0: tilt. */
 export function nudge(g: Game, now: number): TiltLevel {

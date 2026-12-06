@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botMove, isKing, lost, moves, newBoard, play, RED, sideOf, WHITE } from "./checkers-logic";
+import { acceptsDraw, botMove, isKing, lost, moves, newBoard, play, RED, sideOf, WHITE } from "./checkers-logic";
 import { seeded } from "./pipeline-logic";
 
 const sq = (r: number, c: number) => r * 8 + c;
@@ -88,17 +88,37 @@ describe("Checkers (XP Internet Checkers rules)", () => {
     const b = new Uint8Array(64);
     b[sq(5, 2)] = RED;
     b[sq(4, 3)] = WHITE;
-    expect(botMove(b, RED, 1, seeded(1))!.captured).toEqual([sq(4, 3)]);
+    expect(botMove(b, RED, 1, seeded(1), Infinity)!.captured).toEqual([sq(4, 3)]);
     for (const skill of [0, 1] as const) {
       const rnd = seeded(skill + 7);
       let g = newBoard();
       let s: typeof RED | typeof WHITE = RED;
       for (let n = 0; n < 150 && !lost(g, s); n++) {
-        const m = botMove(g, s, skill, rnd)!;
+        const m = botMove(g, s, skill, rnd, Infinity)!;
         expect(moves(g, s)).toContainEqual(m);
         g = play(g, m);
         s = s === RED ? WHITE : RED;
       }
     }
+  });
+
+  it("Expert stops searching when its time is up and still plays a legal move", () => {
+    const b = new Uint8Array(64);
+    for (const i of [56, 58, 60, 62, 49, 55, 44, 42]) b[i] = RED + KING;
+    for (const i of [1, 3, 5, 7, 8, 14, 19, 21]) b[i] = WHITE + KING; // a full 6-ply search here takes ~300 ms
+    const t = performance.now();
+    const m = botMove(b, RED, 2, seeded(3), 50);
+    expect(performance.now() - t).toBeLessThan(250);
+    expect(moves(b, RED)).toContainEqual(m);
+  });
+
+  it("the bot takes a draw unless it's ahead", () => {
+    expect(acceptsDraw(newBoard(), RED)).toBe(true);
+    const b = new Uint8Array(64);
+    b[sq(7, 0)] = RED + KING;
+    b[sq(7, 2)] = RED + KING;
+    b[sq(0, 1)] = WHITE + KING;
+    expect(acceptsDraw(b, RED)).toBe(false); // a king up
+    expect(acceptsDraw(b, WHITE)).toBe(true);
   });
 });

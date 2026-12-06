@@ -13,6 +13,8 @@ import {
   passTo,
   places,
   play,
+  receive,
+  togglePick,
   whyNot,
 } from "./hearts-logic";
 import { seeded } from "./pipeline-logic";
@@ -59,6 +61,20 @@ describe("Hearts (XP rules)", () => {
     );
     expect(g.hands.every((h) => h.length === 13)).toBe(true);
     expect(g.hands[1].some((x) => mine.includes(x.id))).toBe(true);
+  });
+
+  it("you pick up to three cards to pass, then get the three passed to you", () => {
+    expect(togglePick([1, 2], 3)).toEqual([1, 2, 3]);
+    expect(togglePick([1, 2, 3], 4)).toEqual([1, 2, 3]);
+    expect(togglePick([1, 2, 3], 2)).toEqual([1, 3]);
+    const g = newGame();
+    dealHand(g, seeded(3)); // the first hand passes left, so east (seat 3) passes to you
+    const picked = g.hands[0].slice(0, 3).map((x) => x.id);
+    const fromEast = botPass(g.hands[3]).map((x) => x.id);
+    const got = receive(g, picked);
+    expect(got.sort()).toEqual(fromEast.sort());
+    expect(g.hands[0].some((x) => picked.includes(x.id))).toBe(false);
+    expect(g.phase).toBe("play");
   });
 
   it("the 2♣ leads the first trick, and nobody may throw points on it unless they hold nothing else", () => {

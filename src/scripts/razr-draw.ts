@@ -17,8 +17,8 @@ const PAD = 14;
 const icons = new Map<string, HTMLImageElement>();
 let wallpaper: HTMLImageElement | null = null;
 
-/** Load every icon the menu uses from the page's SVG sprite, and the wallpaper the desktop shows right now. */
-export function loadImages(menu: PhoneNode[], onLoad: () => void) {
+/** Load every icon the menu uses from the page's SVG sprite. */
+export function loadIcons(menu: PhoneNode[], onLoad: () => void) {
   const sprite = document.querySelector("svg.sprite");
   const names = new Set(
     menu.flatMap((n) => [n.icon, ...(n.items ?? []).map((c) => c.icon)]).filter(Boolean) as string[],
@@ -30,13 +30,17 @@ export function loadImages(menu: PhoneNode[], onLoad: () => void) {
     img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     icons.set(name, img);
   }
-  const wall = document.querySelector(".wallpaper svg");
+}
+
+/** Take the wallpaper the desktop shows right now: the Globe's country if one is set, else the weather's Hortobágy. */
+export function loadWallpaper(onLoad: () => void) {
+  const place = document.documentElement.hasAttribute("data-place");
+  const wall = document.querySelector(place ? ".wallpaper" : ".wallpaper svg");
   const url = wall && /url\("?([^")]+)"?\)/.exec(getComputedStyle(wall).backgroundImage)?.[1];
-  if (url) {
-    wallpaper = new Image();
-    wallpaper.onload = onLoad;
-    wallpaper.src = url;
-  }
+  if (!url || wallpaper?.src === new URL(url, location.href).href) return;
+  wallpaper = new Image();
+  wallpaper.onload = onLoad;
+  wallpaper.src = url;
 }
 
 const ready = (img: HTMLImageElement | null | undefined): img is HTMLImageElement =>

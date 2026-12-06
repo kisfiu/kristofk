@@ -1,5 +1,8 @@
 // FreeCell: Windows XP rules. Numbered deals 1–1,000,000 from our own seeded shuffle (not Microsoft's deal numbers).
-import { type Card, deck, red, type Suit, shuffle } from "./cards";
+import { type Card, deck, red, type Suit, shuffle, top } from "./cards";
+
+export { top }; // freecell-ui.ts imports it from here
+
 import { seeded } from "./pipeline-logic";
 
 export const MAX_DEAL = 1_000_000;
@@ -28,7 +31,6 @@ export function newDeal(deal: number): FreeCell {
 }
 
 const snap = (g: FreeCell): Snapshot => structuredClone({ cells: g.cells, home: g.home, cols: g.cols });
-export const top = <T>(a: T[]): T | undefined => a[a.length - 1];
 const stacks = (c: Card, on: Card) => red(c) !== red(on) && on.rank === c.rank + 1;
 const homeRank = (g: FreeCell, s: Suit) => g.home.find((h) => h[0]?.suit === s)?.length ?? 0;
 

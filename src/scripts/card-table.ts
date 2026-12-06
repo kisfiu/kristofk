@@ -7,7 +7,9 @@ import type { ZoneApi } from "./zone-ui";
 export type Trick = { p: number; c: Card }[];
 export const BOT_MS = 650;
 const TRICK_MS = 1100;
-export const esc = (s: string) => s.replace(/[<&"]/g, "");
+const ENTITY: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+/** Escapes text for innerHTML, attributes included. */
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ENTITY[c]);
 
 /** A score table; the first cell of each row is its heading. */
 export const sheet = (rows: string[][], head: string[]) =>
@@ -36,9 +38,13 @@ interface TableOptions {
   stat: (p: number) => string;
   /** Card ids you may click now; the rest are dimmed. */
   playable: () => Set<number>;
-  /** Card ids raised out of the hand, and the ones of them you picked. */
-  raised: () => Set<number>;
-  picked: () => Set<number>;
+  /** More card ids raised out of the hand, and the ones of them you picked (Hearts: passing); the card you clicked to play is added. */
+  raised?: () => Set<number>;
+  picked?: () => Set<number>;
+  /** Play your card: on a double-click, or click it and press Play. */
+  play: (card: Card) => void;
+  /** Whether a click may pick a card to play, besides it being your turn (Hearts: not while passed cards wait for OK). */
+  canPlay?: () => boolean;
   /** Your cards face down (Spades, before Show Cards). */
   faceDown?: () => boolean;
   /** Auto-Play was switched on or off. */
@@ -59,6 +65,8 @@ export function cardTable(host: HTMLElement, api: ZoneApi, o: TableOptions) {
   let busy = false;
   let last: Trick = [];
   let showLast = false;
+  /** The card you clicked to play, waiting for Play or the second click. */
+  let chosen: number | null = null;
   const timers = new Set<number>();
   const later = (fn: () => void, ms: number) => {
     const t = window.setTimeout(() => {
@@ -135,8 +143,12 @@ export function cardTable(host: HTMLElement, api: ZoneApi, o: TableOptions) {
 
   /** Raise the picked cards without redrawing the hand (a redraw would eat a double-click). */
   function mark() {
-    const up = o.raised();
-    const picked = o.picked();
+    const up = new Set(o.raised?.());
+    const picked = new Set(o.picked?.());
+    if (chosen !== null) {
+      up.add(chosen);
+      picked.add(chosen);
+    }
     for (const b of host.querySelectorAll<HTMLElement>("[data-card]")) {
       const id = Number(b.dataset.card);
       b.classList.toggle("up", up.has(id));
@@ -159,6 +171,7 @@ export function cardTable(host: HTMLElement, api: ZoneApi, o: TableOptions) {
       }
       if (g.turn === 0) {
         busy = false;
+        chosen = null;
         render();
         return o.yourTurn();
       }
@@ -173,6 +186,20 @@ export function cardTable(host: HTMLElement, api: ZoneApi, o: TableOptions) {
     await o.handOver();
   }
 
+  $("[data-hand]").addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-card]");
+    if (!b || stopped || g.phase !== "play" || g.turn !== 0 || busy || o.canPlay?.() === false) return;
+    const id = Number(b.dataset.card);
+    // the second click of a double-click plays the card
+    if (e.detail >= 2 && chosen === id) return o.play(g.hands[0].find((c) => c.id === id)!);
+    chosen = id;
+    act.disabled = false;
+    mark();
+  });
+  act.addEventListener("click", () => {
+    const card = g.hands[0].find((c) => c.id === chosen);
+    if (card && g.turn === 0 && !busy) o.play(card);
+  });
   lastBtn.addEventListener("click", () => {
     showLast = true;
     render();
@@ -216,12 +243,14 @@ export function cardTable(host: HTMLElement, api: ZoneApi, o: TableOptions) {
     },
     /** A new hand: forget the last trick. */
     newHand() {
+      chosen = null;
       last = [];
       showLast = false;
       lastBtn.disabled = true;
     },
     /** You played a card: back to the trick on the table, and on with the game. */
     played() {
+      chosen = null;
       showLast = false;
       act.hidden = true;
       render();

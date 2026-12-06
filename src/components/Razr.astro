@@ -74,12 +74,13 @@ const json = JSON.stringify(menu).replace(/</g, "\\u003c");
   <script type="application/json" data-menu is:inline set:html={json} />
 </dialog>
 <script>
-  import { whenOpen } from "../scripts/lazy";
+  import { webgl, whenOpen } from "../scripts/lazy";
 
   const dialog = document.getElementById("win-mobile") as HTMLDialogElement;
   dialog.querySelector("[data-close]")!.addEventListener("click", () => dialog.close());
   const menu = JSON.parse(dialog.querySelector("[data-menu]")!.textContent!);
-  whenOpen(dialog.querySelector<HTMLElement>("[data-stage]")!, () =>
-    import("../scripts/razr-3d").then((m) => m.initRazr(dialog, menu)),
-  );
+  whenOpen(dialog.querySelector<HTMLElement>("[data-stage]")!, () => {
+    if (webgl()) return import("../scripts/razr-3d").then((m) => m.initRazr(dialog, menu));
+    dialog.querySelector("[data-loading]")!.textContent = "This browser can't draw the 3D phone (WebGL is off).";
+  });
 </script>

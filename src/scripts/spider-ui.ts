@@ -1,6 +1,6 @@
 import { ask as askBox } from "./ask";
 import { back, CH, CW, face } from "./card-art";
-import { type Card, cardName } from "./cards";
+import { type Card, cardName, top } from "./cards";
 import { initMenuBar } from "./menubar";
 import { load, NO_STATS, record, save } from "./scores";
 import { beep, soundOn, toggleSound } from "./sound";
@@ -14,7 +14,6 @@ import {
   newGame,
   runStart,
   type Spider,
-  top,
   undo,
   won,
 } from "./spider-logic";
@@ -149,6 +148,12 @@ export function initSpider(el: HTMLElement) {
     held = null;
     hintAt = 0;
     render();
+  }
+  /** A saved game brings its difficulty, so Game ▸ Difficulty and New Game match the game on the table. */
+  function resume(saved: Spider) {
+    prefs.level = saved.level;
+    save(KEY, prefs);
+    begin(saved);
   }
   async function resign() {
     if (counted || !g.moves || won(g)) return true;
@@ -393,7 +398,7 @@ export function initSpider(el: HTMLElement) {
       const saved = load(SAVED, {} as Partial<Spider>);
       if (!saved.cols) return void ask("Spider", "There is no saved game.", ["OK"]);
       // like New Game: a game in progress counts as given up first
-      if (await resign()) begin(saved as Spider);
+      if (await resign()) resume(saved as Spider);
     } else if (cmd === "help") $<HTMLDialogElement>("[data-help]").showModal();
     else if (cmd === "about") $<HTMLDialogElement>("[data-about]").showModal();
   }
@@ -472,5 +477,6 @@ export function initSpider(el: HTMLElement) {
     if (!drag) render();
   }).observe(table);
   const saved = prefs.openSaved ? load(SAVED, {} as Partial<Spider>) : {};
-  begin(saved.cols ? (saved as Spider) : g);
+  if (saved.cols) resume(saved as Spider);
+  else begin(g);
 }

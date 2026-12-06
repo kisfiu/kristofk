@@ -14,6 +14,7 @@ import {
   sideOf,
   WHITE,
 } from "./checkers-logic";
+import { arrowKey, cellName } from "./reversi-logic";
 import { beep } from "./sound";
 import type { ZoneApi } from "./zone-ui";
 
@@ -71,10 +72,9 @@ export function startCheckers(host: HTMLElement, api: ZoneApi): () => void {
       c.innerHTML = v ? piece(v) : "";
       c.classList.toggle("sel", path.length > 0 && i === path[path.length - 1]);
       c.tabIndex = Number(c.dataset.v) === focus ? 0 : -1;
-      const name = `${"abcdefgh"[i % 8]}${8 - Math.floor(i / 8)}`;
       c.setAttribute(
         "aria-label",
-        `${name}, ${v ? `${sideOf(v) === RED ? "Debrecen" : "Budapest"}${isKing(v) ? " king" : ""}` : "empty"}`,
+        `${cellName(i)}, ${v ? `${sideOf(v) === RED ? "Debrecen" : "Budapest"}${isKing(v) ? " king" : ""}` : "empty"}`,
       );
     }
     const n = (side: Side) => b.filter((v) => sideOf(v) === side).length;
@@ -192,15 +192,12 @@ export function startCheckers(host: HTMLElement, api: ZoneApi): () => void {
     ghost.style.translate = `${e.clientX - r.left - ghost.offsetWidth / 2}px ${e.clientY - r.top - ghost.offsetHeight / 2}px`;
   });
   boardEl.addEventListener("keydown", (e) => {
-    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 };
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       return pick(flip ? 63 - focus : focus);
     }
-    if (!(e.key in step)) return;
-    e.preventDefault();
-    const n = focus + step[e.key];
-    if (n < 0 || n > 63 || (Math.abs(step[e.key]) === 1 && Math.floor(n / 8) !== Math.floor(focus / 8))) return;
+    const n = arrowKey(e, focus);
+    if (n === null) return;
     focus = n;
     render();
     cells[focus].focus();

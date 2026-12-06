@@ -394,6 +394,7 @@ export function wallpaper(id?: string) {
   root.toggleAttribute("data-place", !!url);
   $("#wallpaper-reset")!.hidden = !url;
   store.set(localStorage, "kk-place", url ? id : "");
+  document.dispatchEvent(new CustomEvent("kk-place", { detail: url ? id : "" })); // the Globe follows
 }
 wallpaper(store.get(localStorage, "kk-place") || undefined);
 $("#wallpaper-reset")!.addEventListener("click", () => {

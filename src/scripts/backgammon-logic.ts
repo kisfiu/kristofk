@@ -174,7 +174,7 @@ export const matchWinner = (m: Match): Side | null =>
 
 /* ---------- The bot ---------- */
 /** How good a position is for side s: the race, plus safety, made points and stones the opponent has on the bar. */
-export function evaluate(pos: Pos, s: Side): number {
+function evaluate(pos: Pos, s: Side): number {
   const me = pos[s];
   const opp = pos[other(s)];
   const win = over(pos);

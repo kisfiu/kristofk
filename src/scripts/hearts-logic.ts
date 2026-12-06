@@ -1,6 +1,6 @@
 // Hearts: Windows XP rules, and the computer players. Used by Hearts (offline) and Internet Hearts. Pure, no DOM.
 // Seats: 0 = you (south), then clockwise: 1 = west (your left), 2 = north, 3 = east.
-import { type Card, deck, type Suit, shuffle } from "./cards";
+import { type Card, deck, hi, type Suit, shuffle } from "./cards";
 
 export type Pass = "left" | "right" | "across" | "none";
 const PASSES: Pass[] = ["left", "right", "across", "none"];
@@ -25,8 +25,6 @@ export interface Hearts {
 
 const ORDER: Record<Suit, number> = { C: 0, D: 1, S: 2, H: 3 };
 export const sortHand = (h: Card[]) => h.sort((a, b) => ORDER[a.suit] - ORDER[b.suit] || a.rank - b.rank);
-/** Aces are high in Hearts. */
-const hi = (c: Card) => (c.rank === 1 ? 14 : c.rank);
 const isQS = (c: Card) => c.suit === "S" && c.rank === 12;
 export const points = (c: Card) => (c.suit === "H" ? 1 : isQS(c) ? 13 : 0);
 
@@ -77,6 +75,18 @@ export function pass(g: Hearts, picks: Card[][]) {
   g.hands.forEach(sortHand);
   g.phase = "play";
   g.turn = holderOf2C(g);
+}
+
+/** Click a card while passing: picked or put back, at most three. */
+export const togglePick = (picked: number[], id: number) =>
+  picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < 3 ? [...picked, id] : picked;
+
+/** You pass the `picked` card ids, the bots pass theirs. Returns the ids of the cards passed to you. */
+export function receive(g: Hearts, picked: number[]): number[] {
+  const before = new Set(g.hands[0].map((c) => c.id));
+  const mine = g.hands[0].filter((c) => picked.includes(c.id));
+  pass(g, [mine, botPass(g.hands[1]), botPass(g.hands[2]), botPass(g.hands[3])]);
+  return g.hands[0].filter((c) => !before.has(c.id)).map((c) => c.id);
 }
 
 /** The cards seat `p` may play now. */

@@ -101,7 +101,13 @@ function score(b: Uint8Array, s: Side) {
   return v;
 }
 
+// a search past its time throws this, so botMove keeps the last depth that finished
+const TIMEOUT = new Error("checkers search out of time");
+let deadline = Infinity;
+let nodes = 0;
+
 function search(b: Uint8Array, turn: Side, me: Side, depth: number, alpha: number, beta: number): number {
+  if (++nodes % 256 === 0 && performance.now() > deadline) throw TIMEOUT;
   const list = moves(b, turn);
   if (!list.length) return turn === me ? -10_000 - depth : 10_000 + depth;
   if (depth === 0) return score(b, me);
@@ -120,19 +126,37 @@ function search(b: Uint8Array, turn: Side, me: Side, depth: number, alpha: numbe
   return best;
 }
 
-/** Skill 0 looks 2 plies ahead (and sometimes plays loosely), 1 looks 4, 2 looks 6. */
-export function botMove(b: Uint8Array, s: Side, skill: 0 | 1 | 2, rnd: () => number = Math.random): Move | null {
+/** Skill 0 looks 2 plies ahead (and sometimes plays loosely), 1 looks 4, 2 looks 6. It deepens 2, 4, 6 and stops
+ * once `budget` ms have passed, playing the best move of the last depth that finished (depth 2 always does). */
+export function botMove(
+  b: Uint8Array,
+  s: Side,
+  skill: 0 | 1 | 2,
+  rnd: () => number = Math.random,
+  budget = 150,
+): Move | null {
   const list = moves(b, s);
   if (!list.length) return null;
   if (skill === 0 && rnd() < 0.3) return list[Math.floor(rnd() * list.length)];
-  const depth = [2, 4, 6][skill];
+  const noise = list.map(() => rnd()); // one draw per move, the same at every depth
+  const end = performance.now() + budget;
   let best = list[0];
-  let bestV = -Infinity;
-  for (const m of list) {
-    const v = search(play(b, m), other(s), s, depth - 1, -Infinity, Infinity) + rnd();
-    if (v > bestV) {
-      bestV = v;
-      best = m;
+  for (let depth = 2; depth <= [2, 4, 6][skill]; depth += 2) {
+    deadline = depth === 2 ? Infinity : end;
+    try {
+      let bestV = -Infinity;
+      let pick = list[0];
+      for (const [k, m] of list.entries()) {
+        const v = search(play(b, m), other(s), s, depth - 1, -Infinity, Infinity) + noise[k];
+        if (v > bestV) {
+          bestV = v;
+          pick = m;
+        }
+      }
+      best = pick;
+    } catch (e) {
+      if (e !== TIMEOUT) throw e;
+      break;
     }
   }
   return best;

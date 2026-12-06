@@ -85,6 +85,8 @@ export function initSweeper(el: HTMLElement) {
   menu.set("marks", opts.marks);
   menu.set("color", opts.color);
   menu.set("sound", soundOn());
+  // another game or the phone may have switched the sound: tick it as it is whenever a menu opens
+  $("[data-menubar]").addEventListener("beforetoggle", () => menu.set("sound", soundOn()), true);
 
   const size = () => (opts.level === "custom" ? opts.custom : LEVELS[opts.level]);
   const stopTimer = () => {
@@ -241,7 +243,8 @@ export function initSweeper(el: HTMLElement) {
       save(OPTS, opts);
       el.classList.toggle("sw-mono", !opts.color);
     } else if (cmd === "sound") {
-      if (menu.isOn("sound") !== soundOn()) toggleSound();
+      toggleSound();
+      menu.set("sound", soundOn());
     } else if (cmd === "best") showBest();
     else if (cmd === "help") $<HTMLDialogElement>("[data-help]").showModal();
     else if (cmd === "about") $<HTMLDialogElement>("[data-about]").showModal();

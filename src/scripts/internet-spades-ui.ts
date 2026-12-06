@@ -27,7 +27,6 @@ export function startSpades(host: HTMLElement, api: ZoneApi): () => void {
   const g: Spades = newGame();
   /** Your cards stay face down until you choose Show Cards or Double Nil. */
   let hidden = true;
-  let picked: number | null = null;
   /** Answers the question in the ask box (Show Cards / Double Nil, or a bid). */
   let answer: ((v: string) => void) | null = null;
   /** What Auto-Play would answer to the waiting question. */
@@ -50,8 +49,7 @@ export function startSpades(host: HTMLElement, api: ZoneApi): () => void {
     title: (p) => `${t.name(p)}${p === 2 ? " (partner)" : ""}`,
     stat: (p) => (g.bids[p] === null ? "" : `${g.tricks[p]}/${bidText(p)}`),
     playable: () => new Set(g.phase === "play" && g.turn === 0 && !t.busy ? legal(g, 0).map((c) => c.id) : []),
-    raised: () => new Set(picked === null ? [] : [picked]),
-    picked: () => new Set(picked === null ? [] : [picked]),
+    play: playCard,
     faceDown: () => hidden,
     onAuto(on) {
       // answer a waiting question, or play if it's your turn
@@ -113,7 +111,6 @@ export function startSpades(host: HTMLElement, api: ZoneApi): () => void {
   async function deal() {
     dealHand(g);
     hidden = true;
-    picked = null;
     t.newHand();
     act.hidden = true;
     t.render();
@@ -168,7 +165,6 @@ export function startSpades(host: HTMLElement, api: ZoneApi): () => void {
       .join("");
 
   function yourTurn() {
-    picked = null;
     act.textContent = "Play";
     act.hidden = false;
     act.disabled = true;
@@ -186,7 +182,6 @@ export function startSpades(host: HTMLElement, api: ZoneApi): () => void {
       api.status(g.trick.length ? "You must follow suit." : "Spades have not been broken yet.");
       return;
     }
-    picked = null;
     t.played();
   }
 
@@ -223,22 +218,7 @@ export function startSpades(host: HTMLElement, api: ZoneApi): () => void {
     );
   }
 
-  /* ---------- Input ---------- */
-  $("[data-hand]").addEventListener("click", (e) => {
-    const b = (e.target as Element).closest<HTMLElement>("[data-card]");
-    if (!b || t.stopped || g.phase !== "play" || g.turn !== 0 || t.busy) return;
-    const id = Number(b.dataset.card);
-    const card = g.hands[0].find((c) => c.id === id)!;
-    // the second click of a double-click plays the card
-    if (e.detail >= 2 && picked === id) return playCard(card);
-    picked = id;
-    act.disabled = false;
-    t.mark();
-  });
-  act.addEventListener("click", () => {
-    const card = g.hands[0].find((c) => c.id === picked);
-    if (card && g.turn === 0 && !t.busy) playCard(card);
-  });
+  /* ---------- Input (cardTable plays the cards) ---------- */
   askBox.addEventListener("click", (e) => {
     const b = (e.target as Element).closest<HTMLElement>("[data-v]");
     if (b) answer?.(b.dataset.v!);

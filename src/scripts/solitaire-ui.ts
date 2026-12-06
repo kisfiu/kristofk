@@ -1,5 +1,5 @@
 import { BACKS, back, CH, CW, face } from "./card-art";
-import { type Card, cardName } from "./cards";
+import { type Card, cardName, top } from "./cards";
 import { initMenuBar } from "./menubar";
 import { load, save } from "./scores";
 import {
@@ -19,7 +19,6 @@ import {
   type Scoring,
   tick,
   toFoundation,
-  top,
   undo,
   won,
 } from "./solitaire-logic";
@@ -317,7 +316,9 @@ export function initSolitaire(el: HTMLElement) {
 
   table.addEventListener("dblclick", (e) => {
     const h = hit(e.target);
-    if (h && h.pile.kind !== "stock" && h.pile.kind !== "found") act(() => toFoundation(g, h.pile));
+    // only the top card goes up, as with right-click
+    if (h && h.pile.kind !== "stock" && h.pile.kind !== "found" && h.index === pileCards(g, h.pile).length - 1)
+      act(() => toFoundation(g, h.pile));
   });
   table.addEventListener("contextmenu", (e) => {
     e.preventDefault();
@@ -376,7 +377,7 @@ export function initSolitaire(el: HTMLElement) {
         say(ok ? "Moved." : "That can't go there.");
         if (!ok) beep("error");
         held = null;
-      } else if (p.kind === "tab" && top(cards) && !top(cards).up) act(() => flip(g, p.i));
+      } else if (p.kind === "tab" && top(cards)?.up === false) act(() => flip(g, p.i));
       else if (cards.length) {
         const index = p.kind === "tab" ? cards.findIndex((c) => c.up) : cards.length - 1;
         held = { from: p, index };

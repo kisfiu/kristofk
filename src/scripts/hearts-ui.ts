@@ -3,7 +3,6 @@ import { back, face } from "./card-art";
 import { esc } from "./card-table";
 import { cardName } from "./cards";
 import {
-  botPass,
   botPlay,
   collect,
   dealHand,
@@ -11,10 +10,11 @@ import {
   legal,
   newGame,
   PLACE,
-  pass,
   passOf,
   places,
   play,
+  receive,
+  togglePick,
   whyNot,
 } from "./hearts-logic";
 import { initMenuBar } from "./menubar";
@@ -59,6 +59,8 @@ export function initHearts(el: HTMLElement) {
 
   const menu = initMenuBar($("[data-menubar]"), command);
   menu.set("sound", soundOn());
+  // another game or the phone may have switched the sound: tick it as it is whenever a menu opens
+  $("[data-menubar]").addEventListener("beforetoggle", () => menu.set("sound", soundOn()), true);
 
   const nameOf = (p: number) => (p === 0 ? prefs.name || "You" : prefs.names[p - 1]);
   const msg = (t: string) => {
@@ -128,11 +130,8 @@ export function initHearts(el: HTMLElement) {
   }
 
   function passNow() {
-    const before = new Set(g.hands[0].map((c) => c.id));
-    const mine = g.hands[0].filter((c) => picked.includes(c.id));
-    pass(g, [mine, botPass(g.hands[1]), botPass(g.hands[2]), botPass(g.hands[3])]);
+    received = receive(g, picked);
     picked = [];
-    received = g.hands[0].filter((c) => !before.has(c.id)).map((c) => c.id);
     $("[data-pass]").textContent = "OK";
     msg("These are the cards passed to you. Press OK to accept them.");
     render();
@@ -213,7 +212,7 @@ export function initHearts(el: HTMLElement) {
     if (!b) return;
     const id = Number(b.dataset.card);
     if (g.phase === "pass" && !received.length) {
-      picked = picked.includes(id) ? picked.filter((x) => x !== id) : picked.length < 3 ? [...picked, id] : picked;
+      picked = togglePick(picked, id);
       $<HTMLButtonElement>("[data-pass]").disabled = picked.length !== 3;
       render();
       $<HTMLElement>(`[data-card="${id}"]`).focus();
@@ -248,7 +247,8 @@ export function initHearts(el: HTMLElement) {
   /* ---------- Menus ---------- */
   function command(cmd: string) {
     if (cmd === "sound") {
-      if (menu.isOn("sound") !== soundOn()) toggleSound();
+      toggleSound();
+      menu.set("sound", soundOn());
     } else if (cmd === "score") void showSheet();
     else if (cmd === "options") {
       const d = $<HTMLDialogElement>("[data-options]");

@@ -11,6 +11,10 @@ export interface Card {
 }
 
 export const red = (c: Card) => c.suit === "D" || c.suit === "H";
+/** Aces high (Hearts, Spades). */
+export const hi = (c: Card) => (c.rank === 1 ? 14 : c.rank);
+/** The last item of a pile, or undefined. */
+export const top = <T>(a: T[]): T | undefined => a[a.length - 1];
 
 export function deck(decks = 1, suits: Suit[] = SUITS): Card[] {
   const out: Card[] = [];

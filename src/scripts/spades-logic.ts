@@ -1,7 +1,7 @@
 // Spades: the Windows XP Internet Spades rules, and the computer players. Pure, no DOM.
 // Seats as in Hearts: 0 = you (south), then clockwise: 1 = west (your left), 2 = north (your partner), 3 = east.
 // Teams: 0 = Gold (you and north), 1 = Blue (west and east).
-import { type Card, deck, type Suit, shuffle } from "./cards";
+import { type Card, deck, hi, type Suit, shuffle } from "./cards";
 import { sortHand } from "./hearts-logic";
 
 const WIN_AT = 500;
@@ -48,7 +48,6 @@ export interface Spades {
 
 export const teamOf = (p: number) => p % 2;
 const partnerOf = (p: number) => (p + 2) % 4;
-const hi = (c: Card) => (c.rank === 1 ? 14 : c.rank);
 
 export function newGame(dealer = 3): Spades {
   return {

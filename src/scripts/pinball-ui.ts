@@ -14,6 +14,7 @@ import {
   type Shape,
   World,
 } from "planck";
+import { webgl } from "./lazy";
 import { initMenuBar } from "./menubar";
 import {
   BALL_SAVE,
@@ -42,6 +43,7 @@ import {
   trimMessages,
 } from "./pinball-logic";
 import { load, save } from "./scores";
+import { audio, tone } from "./sound";
 
 type Action = "left" | "right" | "plunger" | "nudgeR" | "nudgeL" | "nudgeU";
 const ACTIONS: Action[] = ["left", "right", "plunger", "nudgeR", "nudgeL", "nudgeU"];
@@ -103,21 +105,7 @@ import {
   WALLS,
 } from "./pinball-table";
 
-// ---------- sounds: own tiny Web Audio, so the pinball's Sounds and Music items work on their own ----------
-let audio: AudioContext | null = null;
-function tone(freq: number, ms: number, wave: OscillatorType, at = 0, vol = 0.07) {
-  audio ??= new AudioContext();
-  const t = audio.currentTime + at;
-  const o = audio.createOscillator();
-  const g = audio.createGain();
-  o.type = wave;
-  o.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
-  o.connect(g).connect(audio.destination);
-  o.start(t);
-  o.stop(t + ms / 1000);
-}
+// ---------- sounds: sound.ts's notes, but the pinball's Sounds and Music items switch them, not kk-sound ----------
 const SOUNDS = {
   bumper: () => tone(660, 50, "square"),
   target: () => tone(330, 60, "triangle"),
@@ -669,10 +657,10 @@ export function initPinball(el: HTMLElement) {
 
   function music() {
     if (!opts.music || demo || phase !== "play") return;
-    audio ??= new AudioContext();
-    if (nextNote < audio.currentTime) nextNote = audio.currentTime + 0.05;
-    while (nextNote < audio.currentTime + 0.15) {
-      tone(TUNE[note++ % TUNE.length], 180, "triangle", nextNote - audio.currentTime, 0.04);
+    const a = audio();
+    if (nextNote < a.currentTime) nextNote = a.currentTime + 0.05;
+    while (nextNote < a.currentTime + 0.15) {
+      tone(TUNE[note++ % TUNE.length], 180, "triangle", nextNote - a.currentTime, 0.04);
       nextNote += 0.22;
     }
   }
@@ -682,8 +670,7 @@ export function initPinball(el: HTMLElement) {
   const blink = (hz = 3) => Math.sin(simTime * hz * 2 * Math.PI) > 0;
   let view: View | null = null;
   try {
-    // check first: without WebGL three.js would log an error before it throws
-    if (!document.createElement("canvas").getContext("webgl2")) throw new Error("no WebGL");
+    if (!webgl()) throw new Error("no WebGL");
     view = createView(canvas);
     new ResizeObserver(() => {
       view?.resize();
@@ -756,7 +743,19 @@ export function initPinball(el: HTMLElement) {
   const scoresEl = $("[data-scores]");
   const ladder = RANKS.map((r) => Object.assign(document.createElement("li"), { textContent: r }));
   $("[data-ladder]").append(...[...ladder].reverse()); // CTO at the top
+  const [scoreEl, ballEl, playerEl, rankEl, multEl, ticketEl] = [
+    "score",
+    "ball",
+    "player",
+    "rank",
+    "mult",
+    "ticket",
+  ].map((k) => $(`[data-${k}]`));
+  const put = (e: HTMLElement, text: string) => {
+    if (e.textContent !== text) e.textContent = text;
+  };
   let shown = "";
+  let shownScores = "";
   function panel() {
     const now = performance.now();
     if (messages[0]?.until && messages[0].until < now) messages.shift();
@@ -770,16 +769,16 @@ export function initPinball(el: HTMLElement) {
           `<li${i === game.current ? ' class="on"' : ""}><span>Player ${i + 1}</span><b>${fmt(q.score)}</b></li>`,
       )
       .join("");
-    if (scoresEl.innerHTML !== html) scoresEl.innerHTML = html;
+    if (shownScores !== html) scoresEl.innerHTML = shownScores = html;
     scoresEl.hidden = game.players.length < 2;
-    $("[data-score]").textContent = fmt(p.score);
-    $("[data-ball]").textContent = String(game.ball);
-    $("[data-player]").textContent = String(game.current + 1);
-    $("[data-rank]").textContent = RANKS[p.rank];
+    put(scoreEl, fmt(p.score));
+    put(ballEl, String(game.ball));
+    put(playerEl, String(game.current + 1));
+    put(rankEl, RANKS[p.rank]);
     for (const [i, li] of ladder.entries()) li.classList.toggle("on", i === p.rank);
-    $("[data-mult]").textContent = `×${MULTIPLIERS[p.mult]}`;
+    put(multEl, `×${MULTIPLIERS[p.mult]}`);
     const t = TICKETS[p.ticket];
-    $("[data-ticket]").textContent = `${t.name} ${p.progress}/${t.goal}`;
+    put(ticketEl, `${t.name} ${p.progress}/${t.goal}`);
     el.dataset.phase = demo ? "demo" : phase;
   }
 

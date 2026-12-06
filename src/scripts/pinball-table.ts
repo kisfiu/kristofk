@@ -100,7 +100,7 @@ export const SENSORS: { tag: string; x: number; y: number; hw: number; hh: numbe
 ];
 /** A ramp: a raised channel (its own physics layer, so a ball on it only touches it), its centre line, the
  *  height of its floor at each point of that line, and its two side walls. */
-export interface Ramp {
+interface Ramp {
   name: string;
   path: P[];
   heights: number[];
@@ -237,7 +237,7 @@ const chevron = (x: number, y: number): P[] => [
   { x: x - 0.4, y: y + 0.4 },
   { x: x - 0.1, y },
 ];
-export interface LampDef {
+interface LampDef {
   id: string;
   shape: P[];
   /** A ring: the inside is cut out. */
@@ -245,7 +245,7 @@ export interface LampDef {
   color: string;
 }
 export const MULT_Y = [5.15, 5.65, 6.15, 6.65];
-export const TICKET_LAMPS = 10;
+const TICKET_LAMPS = 10;
 export const LAMPS: LampDef[] = [
   ...MULT_Y.map((y, i) => ({ id: `mult${i}`, shape: disc(0.82, y, 0.21), color: "#7dff9b" })),
   { id: "orbit", shape: arrow(0.82, 7.85, 0, 0.32), color: "#7dff9b" },

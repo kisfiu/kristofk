@@ -149,7 +149,6 @@ const description =
           )}
         </Window>
       ))}
-      <Razr />
       <Window id="cv" title="Kristof-Kovacs-CV.pdf - KK Reader" icon="resume" width={780}>
         <div class="pdf-viewer">
           <div class="pdf-bar">
@@ -168,6 +167,8 @@ const description =
         </div>
       </Window>
     </main>
+    {/* outside the desktop: its selection, drag and Enter handlers must not see presses on the full-screen phone */}
+    <Razr />
 
     <Helper />
 

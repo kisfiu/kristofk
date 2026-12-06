@@ -24,7 +24,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import hdri from "../assets/razr/studio_small_09_1k.hdr?url";
-import { draw, drawCli, loadImages } from "./razr-draw";
+import { draw, drawCli, loadIcons, loadWallpaper } from "./razr-draw";
 import { buildRazr, OPEN } from "./razr-model";
 import { type Frame, idle, type Key, type PhoneNode, press, screenText } from "./razr-os";
 import { beep, soundOn, toggleSound } from "./sound";
@@ -116,7 +116,7 @@ export function initRazr(dialog: HTMLDialogElement, menu: PhoneNode[]) {
     minute = new Date().getMinutes();
     status.textContent = screenText(stack, menu);
   }
-  loadImages(menu, redraw);
+  loadIcons(menu, redraw);
 
   function osKey(key: Key) {
     const [next, effect] = press(stack, key, menu, maxScroll);
@@ -249,6 +249,7 @@ export function initRazr(dialog: HTMLDialogElement, menu: PhoneNode[]) {
   }
   let opening = 0;
   function onOpen() {
+    loadWallpaper(redraw); // the desktop may show another one since the last open
     stack = idle();
     redraw();
     fitView();

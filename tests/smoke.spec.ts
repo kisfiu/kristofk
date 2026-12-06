@@ -165,8 +165,14 @@ test("the Mobile Version is the site on a 3D flip phone, driven by its keys", as
   const status = phone.locator("[data-status]"); // the screen's text for screen readers (the screen is a canvas)
   await expect(status).toContainText("Phone idle", { timeout: 30_000 });
   await expect(phone.getByRole("button", { name: "Close phone" })).toBeVisible(); // it flips open by itself
+  // a drag over the corner where the desktop icons hide must not select them (Enter would open them all behind it)
+  await page.mouse.move(10, 10);
+  await page.mouse.down();
+  await page.mouse.move(200, 200, { steps: 5 });
+  await page.mouse.up();
   await page.keyboard.press("Enter");
   await expect(status).toHaveText("Menu: 1. Resume");
+  await expect(page.locator(".window:not([hidden])")).toHaveCount(0);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(status).toContainText("City: Budapest, Hungary");

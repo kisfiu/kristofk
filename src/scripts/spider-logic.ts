@@ -1,5 +1,5 @@
 // Spider Solitaire: Windows XP rules and scoring. Two decks, 10 columns, 5 deals of 10. Pure, no DOM.
-import { type Card, deck, SUITS, type Suit, shuffle } from "./cards";
+import { type Card, deck, SUITS, type Suit, shuffle, top } from "./cards";
 
 /** Beginner: one suit (♠), Intermediate: two (♠♥), Advanced: four. */
 export type Level = 1 | 2 | 4;
@@ -29,7 +29,6 @@ export function newGame(level: Level, rnd: () => number = Math.random): Spider {
 }
 
 const snap = (g: Spider): Snapshot => structuredClone({ cols: g.cols, stock: g.stock, done: g.done });
-export const top = <T>(a: T[]): T | undefined => a[a.length - 1];
 
 /** Can the cards from `index` up be picked up together: face up, one suit, each one lower than the last? */
 export function canGrab(col: Card[], index: number) {

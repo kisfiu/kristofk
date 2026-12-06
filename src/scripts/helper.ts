@@ -142,8 +142,19 @@ function callRacka() {
 document.getElementById("racka-call")!.addEventListener("click", callRacka);
 addEventListener("keydown", (e) => {
   const typing = (e.target as Element).closest?.("input, textarea, select, [contenteditable]");
+  // a full-screen app (the Mobile Version) covers the desktop, so Racka would answer unseen behind it
+  const covered = document.querySelector('dialog[id^="win-"][open]');
   // defaultPrevented: a game used the key (e.g. R set as a pinball flipper)
-  if (e.key.toLowerCase() !== "r" || e.ctrlKey || e.metaKey || e.altKey || e.repeat || typing || e.defaultPrevented)
+  if (
+    e.key.toLowerCase() !== "r" ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.repeat ||
+    typing ||
+    covered ||
+    e.defaultPrevented
+  )
     return;
   e.preventDefault();
   callRacka();
