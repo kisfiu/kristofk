@@ -1,0 +1,27 @@
+---
+// catGPT: an orange cat in an attic that answers in cat sounds. Its own plain three.js site, copied into
+// public/catgpt/ from the private kisfiu/catGPT repo. The frame loads it only while its window is shown:
+// a hidden frame keeps animating at full speed, so closing or minimizing unloads it (the cat starts afresh).
+// It opens maximized; a restore from the taskbar keeps whatever size the window had.
+const src = `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}catgpt/index.html`;
+---
+<iframe class="catgpt" data-catgpt data-src={src} title="catGPT: an orange cat in an attic. Type to it on the desk computer."></iframe>
+<script>
+  for (const el of document.querySelectorAll<HTMLIFrameElement>("[data-catgpt]")) {
+    const win = el.closest<HTMLElement>(".window")!;
+    let closed = true;
+    const sync = () => {
+      // close() removes the taskbar button before this runs; minimize keeps it
+      if (win.hidden) closed = !document.querySelector(`#tasks [data-win="${win.id}"]`);
+      else if (closed) {
+        closed = false;
+        // through the window's own button, so its label turns to Restore like a click would
+        if (!win.classList.contains("max")) win.querySelector<HTMLButtonElement>('[data-act="max"]')?.click();
+      }
+      const want = win.hidden ? "about:blank" : el.dataset.src!;
+      if (el.getAttribute("src") !== want) el.src = want;
+    };
+    new MutationObserver(sync).observe(win, { attributes: true, attributeFilter: ["hidden"] });
+    sync();
+  }
+</script>

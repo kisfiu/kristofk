@@ -13,9 +13,10 @@ const settled = (page: Page) =>
 
 test.beforeEach(async ({ page }) => {
   errors.length = 0;
-  // Racka the helper pops up a few seconds after logging on; only the Racka test (URL with ?racka) wants him
+  // Racka the helper pops up a few seconds after logging on; only the Racka test (URL with ?racka) wants him.
+  // Top frame only: catGPT's empty iframe is about:blank, shares sessionStorage, and has no ?racka.
   await page.addInitScript(() => {
-    if (!location.search.includes("racka")) sessionStorage.setItem("kk-helper", "off");
+    if (window === window.top && !location.search.includes("racka")) sessionStorage.setItem("kk-helper", "off");
   });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -111,6 +112,7 @@ test("every desktop icon and folder item opens its window", async ({ page, isMob
     "Weather",
     "Globe",
     "Mobile Version",
+    "catGPT",
     "Recycle Bin",
     "Games",
   ];

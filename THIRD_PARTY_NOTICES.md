@@ -101,3 +101,14 @@ THIS SOFTWARE.
 
 Studio lighting for the Mobile Version phone (`src/assets/razr/studio_small_09_1k.hdr`).
 https://polyhaven.com/a/studio_small_09 — CC0 1.0 (public domain), no attribution required.
+
+## "Cat [Murdered: Soul Suspect]" by mark2580 (Sketchfab)
+
+The cat in catGPT (`public/catgpt/models/orange-cat/`), recoloured orange and animated in code.
+https://sketchfab.com/models/836312def1b84e588866500a2bf79f0f — by mark2580 (https://sketchfab.com/mark2580),
+published under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+## three.js (in catGPT)
+
+`public/catgpt/vendor/` holds three.js and its GLTFLoader, OrbitControls, SkeletonUtils and BufferGeometryUtils
+add-ons, MIT licence (`public/catgpt/vendor/three-LICENSE`).

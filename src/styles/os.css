@@ -2941,6 +2941,23 @@
     pointer-events: none;
   }
 
+  /* ---------- catGPT (the catGPT site in public/catgpt/, in a frame) ---------- */
+  /* the height is only the default size: a maximized, resized or phone window stretches the frame to fill it */
+  .window-body:has(> .catgpt) {
+    display: flex;
+    flex-direction: column;
+  }
+  .catgpt {
+    display: block;
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    width: 100%;
+    height: min(600px, calc(100dvh - var(--taskbar) - 90px));
+    min-height: 300px;
+    border: 2px inset #fff;
+    background: #1b1630;
+  }
+
   /* ---------- Game message boxes (XP style; every game uses .xp-dialog) ---------- */
   .xp-dialog {
     padding: 0;

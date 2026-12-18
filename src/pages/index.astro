@@ -2,6 +2,7 @@
 import "../styles/os.css";
 import { getCollection, render } from "astro:content";
 import wallpaper from "../assets/wallpaper/animals.svg?raw";
+import CatGpt from "../components/CatGpt.astro";
 import FreeCell from "../components/FreeCell.astro";
 import Globe from "../components/Globe.astro";
 import Hearts from "../components/Hearts.astro";
@@ -136,6 +137,8 @@ const description =
             <Pinball />
           ) : data.app === "globe" ? (
             <Globe />
+          ) : data.app === "catgpt" ? (
+            <CatGpt />
           ) : (
             <article class="doc"><Content /></article>
           )}

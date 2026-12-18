@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>catGPT</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1630; color: #efe8dc; font: 14px/1.3 system-ui, sans-serif; overflow: hidden }
+  canvas { display: block; width: 100%; height: 100% }
+  #note { position: fixed; top: 12px; left: 14px; opacity: .7 }
+  #tidy, #cmds { position: fixed; right: 14px; bottom: 14px; font: inherit; padding: 7px 12px; border-radius: 18px; border: 1px solid #ffffff30; background: #2c2735cc; color: inherit; cursor: pointer }
+  #cmds { right: 96px }
+  #cmdlist { position: fixed; right: 14px; bottom: 56px; width: min(340px, calc(100% - 28px)); max-height: calc(100% - 120px); overflow: auto; box-sizing: border-box; padding: 10px 14px; border-radius: 10px; border: 1px solid #ffffff30; background: #2c2735f2; font-size: 13px }
+  #cmdlist h2 { margin: 0 0 6px; font-size: 14px } #cmdlist ul { margin: 0; padding: 0; list-style: none } #cmdlist li { padding: 2px 0 } #cmdlist p { margin: 8px 0 0; opacity: .7 }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  /* desktop: the typing shows on the monitor, the input itself stays out of sight but focused */
+  #talk { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0 }
+  #notes { position: fixed; top: 10px; right: 12px; width: 170px; max-height: calc(100% - 70px); overflow: hidden; pointer-events: none }
+  .paper { margin: 0 0 -6px; padding: 8px 10px 10px; background: #fff4d6; color: #3a2a20; font: 15px/1.25 'Bradley Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+    box-shadow: 0 2px 5px #0006; overflow-wrap: anywhere; transition: opacity 1s; animation: print .5s ease-out }
+  .paper.fade { opacity: 0 }
+  @keyframes print { from { transform: translateY(-14px); opacity: 0 } }
+  /* phone, portrait: the monitor is too small to read, so the chat gets a bar at the bottom */
+  @media (orientation: portrait) and (max-width: 700px) {
+    #talk { width: auto; height: auto; opacity: 1; overflow: visible; right: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #12301fe6; border-top: 2px solid #7ef0b8 }
+    #last { margin: 0 0 6px; min-height: 1.3em; color: #7ef0b8; font: 15px/1.3 monospace }
+    #say { box-sizing: border-box; width: 100%; font: 16px monospace; padding: 8px 10px; border-radius: 8px; border: 1px solid #7ef0b8; background: #03110e; color: #bfffe0 }
+    #tidy, #cmds { bottom: calc(104px + env(safe-area-inset-bottom)) } #cmdlist { bottom: calc(146px + env(safe-area-inset-bottom)) }
+    #notes { width: 130px; top: 40px } .paper { font-size: 13px } .paper:nth-child(n+4) { display: none }
+  }
+  @media (prefers-reduced-motion: reduce) { .paper { animation: none } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="An orange cat living in a crooked attic bedroom under a glass roof, with a desk and an old computer at the front"></canvas>
+<div id="note">catGPT</div>
+<button id="tidy">Tidy up</button>
+<button id="cmds" aria-expanded="false" aria-controls="cmdlist">Commands</button>
+<div id="cmdlist" hidden></div>
+<form id="talk" autocomplete="off">
+  <p id="last" aria-hidden="true"></p>
+  <label for="say" class="sr">Say something to the cat</label>
+  <input id="say" maxlength="200" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+</form>
+<div id="log" class="sr" role="log" aria-live="polite"></div>
+<div id="notes" aria-hidden="true"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
