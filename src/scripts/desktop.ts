@@ -230,7 +230,8 @@ narrow.addEventListener("change", syncHandles);
 syncHandles();
 
 // ---------- rubber-band selection, like the XP desktop (also inside folder windows) ----------
-let dragged = false;
+/** True while (or right after) a rubber band or icon drag, so the click that ends it doesn't count. */
+export let dragged = false;
 const band = Object.assign(document.createElement("div"), { className: "marquee", hidden: true });
 $(".desktop")!.append(band); // inside the desktop layer, so on the desktop it stays behind open windows
 const desktopIcons = $(".desktop > .icons")!;
@@ -540,128 +541,6 @@ document.addEventListener("keydown", (e) => {
   for (const i of chosen) open(i.dataset.open!);
 });
 
-// ---------- the wallpaper's animals talk: click a cow, a sheep or a stork for a fact about Kristóf (the bridge tells its legend) ----------
-const sayings: Record<"cow" | "sheep" | "black" | "stork" | "bridge", string[]> = {
-  cow: [
-    "Mooo! Kristóf moved 18 teams and about 50 services from Jenkins to GitLab CI.",
-    "Mooo! With his setup scripts, a new developer laptop is ready to work in about 30 minutes.",
-    "Mooo! He replaced a 10-year-old wiki with GitBook and keeps hundreds of repositories in sync with it.",
-    "Mooo! At IBM he kept 3000+ Linux servers patched and compliant.",
-    "Mooo! He ran a 600-server high-availability environment. Steadier than a grey cattle herd.",
-    "Mooo! He's building a Playwright + TypeScript test framework for every developer at TOPdesk.",
-  ],
-  sheep: [
-    "Baa! He interviewed 18 developer teams about what slows them down, and turned it into backlog work and two OKRs.",
-    "Baa! In 2022/23 he was the youngest Rotary club president in Hungary's history.",
-    "Baa! He co-founded the Invisible School: 400+ children tutored, 80 volunteers today.",
-    "Baa! He mentors new engineers. Baa-sically a shepherd.",
-    "Baa! Seven years in infrastructure and platform engineering, from IBM to TOPdesk.",
-  ],
-  black: [
-    "Baa! The black sheep's secret: he renovates his own flat, from the bricks up.",
-    "Baa! Every flock needs a black sheep, and every team needs someone who asks how the developers feel.",
-  ],
-  stork: [
-    "Klepp-klepp! We fly to Africa every autumn. Kristóf keeps up: 37 countries visited so far.",
-    "Klepp-klepp! He flew south once too: an Erasmus semester in Santarém, Portugal.",
-    "Klepp-klepp! Storks deliver babies. Kristóf delivers pipelines, setup scripts and docs to developers.",
-    "Klepp-klepp! We come back to the same nest every spring. He keeps coming back to the Invisible School since 2016.",
-  ],
-  bridge: [
-    "Legend says the bridge's ninth hole is the sun. On a clear day it shines right through the middle arch.",
-    "Count the arches: nine, all stone. The sun is a bonus.",
-  ],
-};
-const said = { cow: 0, sheep: 0, black: 0, stork: 0, bridge: 0 };
-const talk = Object.assign(document.createElement("p"), { className: "animal-talk", hidden: true });
-$(".desktop")!.append(talk);
-let talkTimer = 0;
-const hideTalk = () => {
-  clearTimeout(talkTimer);
-  talk.hidden = true;
-};
-// any press anywhere (or Esc) dismisses the bubble; a press on another animal then shows its new fact on click
-document.addEventListener("pointerdown", hideTalk, true);
-document.addEventListener("keydown", (e) => e.key === "Escape" && hideTalk());
-
-document.addEventListener("click", (e) => {
-  const t = e.target as Element;
-  if (dragged || !(t.matches(".desktop, .desktop > .icons") || t === document.body)) return;
-  // the wallpaper sits under the desktop, so look through it for an animal at the click point
-  const animal = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.matches(".animal"));
-  if (!animal) return;
-  const kind = (["black", "cow", "stork", "bridge"] as const).find((k) => animal.classList.contains(k)) ?? "sheep";
-  const lines = sayings[kind];
-  talk.textContent = lines[said[kind]++ % lines.length];
-  talk.hidden = false;
-  const r = talk.getBoundingClientRect();
-  talk.style.left = `${Math.min(Math.max(e.clientX - r.width / 2, 8), innerWidth - r.width - 8)}px`;
-  talk.style.top = `${Math.max(e.clientY - r.height - 24, 8)}px`;
-  announce(talk.textContent);
-  clearTimeout(talkTimer);
-  talkTimer = window.setTimeout(hideTalk, 7_000);
-});
-
-// ---------- taskbar clock ----------
-const clock = $("#clock")!;
-const cal = $("#calendar")!;
-let month = new Date(); // the month the calendar shows
-
-function drawMonth() {
-  const y = month.getFullYear();
-  const m = month.getMonth();
-  cal.querySelector("[data-cal-title]")!.textContent = new Date(y, m, 1).toLocaleDateString([], {
-    month: "long",
-    year: "numeric",
-  });
-  const today = new Date();
-  const lead = (new Date(y, m, 1).getDay() + 6) % 7; // weeks start on Monday
-  const cells: (number | null)[] = [
-    ...Array(lead).fill(null),
-    ...Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => i + 1),
-  ];
-  while (cells.length < 42) cells.push(null); // always 6 weeks (the most a month spans), so the popup never changes size
-  let html = "";
-  for (let r = 0; r < cells.length; r += 7) {
-    html += `<tr>${cells
-      .slice(r, r + 7)
-      .map((d) => {
-        const isToday = d === today.getDate() && m === today.getMonth() && y === today.getFullYear();
-        return `<td${isToday ? ' aria-current="date"' : ""}>${d ?? ""}</td>`;
-      })
-      .join("")}</tr>`;
-  }
-  cal.querySelector("[data-cal-days]")!.innerHTML = html;
-}
-
-const tick = () => {
-  const now = new Date();
-  clock.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  clock.title = now.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  if (!cal.matches(":popover-open")) return;
-  const [h, mi, se] = [now.getHours(), now.getMinutes(), now.getSeconds()];
-  const turn = (hand: string, deg: number) =>
-    cal.querySelector(`[data-hand="${hand}"]`)!.setAttribute("transform", `rotate(${deg} 50 50)`);
-  turn("h", (h % 12) * 30 + mi / 2);
-  turn("m", mi * 6 + se / 10);
-  turn("s", se * 6);
-  cal.querySelector("[data-cal-time]")!.textContent = `${now.toLocaleTimeString()} · ${clock.title}`;
-};
-for (const b of cal.querySelectorAll<HTMLElement>("[data-cal]")) {
-  b.addEventListener("click", () => {
-    month = new Date(month.getFullYear(), month.getMonth() + Number(b.dataset.cal), 1);
-    drawMonth();
-  });
-}
-cal.addEventListener("toggle", (e) => {
-  if ((e as ToggleEvent).newState !== "open") return;
-  month = new Date();
-  drawMonth();
-  tick();
-});
-tick();
-setInterval(tick, 1_000);
-
 // ---------- fake visitor counter: grows a little every day, plus this browser's own visits ----------
 const visits = Number(store.get(localStorage, "kk-visits") ?? 0) + 1;
 store.set(localStorage, "kk-visits", String(visits));
@@ -701,7 +580,7 @@ const balloon = $("#balloon")!;
 const announcer = $("#announcer")!;
 
 /** Tell screen readers: ariaNotify() where supported, else the live region that exists since page load. */
-function announce(message: string) {
+export function announce(message: string) {
   const doc = document as Document & { ariaNotify?: (message: string) => void };
   if (doc.ariaNotify) return doc.ariaNotify(message);
   announcer.textContent = message;

@@ -1,5 +1,5 @@
 import { initMenuBar } from "./menubar";
-import { load, save } from "./scores";
+import { esc, load, save } from "./scores";
 import { beep, soundOn, toggleSound } from "./sound";
 import {
   type Board,
@@ -201,7 +201,7 @@ export function initSweeper(el: HTMLElement) {
   function showBest() {
     $("[data-best-rows]").innerHTML = STD.map(
       (l) =>
-        `<tr><th>${l[0].toUpperCase()}${l.slice(1)}:</th><td>${best[l].t} seconds</td><td>${best[l].name.replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</td></tr>`,
+        `<tr><th>${l[0].toUpperCase()}${l.slice(1)}:</th><td>${best[l].t} seconds</td><td>${esc(best[l].name)}</td></tr>`,
     ).join("");
     $<HTMLDialogElement>("[data-best]").showModal();
   }

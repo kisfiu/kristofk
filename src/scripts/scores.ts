@@ -14,6 +14,10 @@ export function save(key: string, value: unknown) {
   } catch {}
 }
 
+const ENTITY: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+/** Escapes text (a player name) for innerHTML, attributes included. */
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ENTITY[c]);
+
 /** Streak-aware win/loss record, as in XP's Statistics box. */
 export interface Stats {
   won: number;

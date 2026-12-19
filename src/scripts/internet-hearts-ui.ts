@@ -1,6 +1,6 @@
 // Internet Hearts inside the KK Game Zone: offline Hearts' rules and bots (hearts-logic.ts) on the shared card table
 // (card-table.ts): nickname seats, Last Trick, Auto-Play, Score History, a moon banner, self-closing panels.
-import { BOT_MS, cardTable, esc, sheet } from "./card-table";
+import { BOT_MS, cardTable, sheet } from "./card-table";
 import type { Card } from "./cards";
 import {
   botPass,
@@ -19,6 +19,7 @@ import {
   togglePick,
   whyNot,
 } from "./hearts-logic";
+import { esc } from "./scores";
 import { beep } from "./sound";
 import type { ZoneApi } from "./zone-ui";
 

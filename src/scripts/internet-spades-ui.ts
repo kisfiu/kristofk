@@ -1,7 +1,8 @@
 // Internet Spades inside the KK Game Zone: XP's rules (spades-logic.ts), you and a bot partner (Team Gold) against
 // two bots (Team Blue), on the shared card table (card-table.ts), plus blind Double Nil and bidding.
-import { BOT_MS, cardTable, esc, sheet } from "./card-table";
+import { BOT_MS, cardTable, sheet } from "./card-table";
 import type { Card } from "./cards";
+import { esc } from "./scores";
 import { beep } from "./sound";
 import {
   bid,

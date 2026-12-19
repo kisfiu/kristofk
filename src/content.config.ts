@@ -23,7 +23,6 @@ const items = defineCollection({
       .enum([
         "pipeline",
         "internet",
-        "renovation",
         "sweeper",
         "solitaire",
         "freecell",

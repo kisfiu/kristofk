@@ -1,6 +1,5 @@
 import { ask as askBox } from "./ask";
 import { back, face } from "./card-art";
-import { esc } from "./card-table";
 import { cardName } from "./cards";
 import {
   botPlay,
@@ -18,7 +17,7 @@ import {
   whyNot,
 } from "./hearts-logic";
 import { initMenuBar } from "./menubar";
-import { load, save } from "./scores";
+import { esc, load, save } from "./scores";
 import { beep, soundOn, toggleSound } from "./sound";
 
 const KEY = "kk-hearts";

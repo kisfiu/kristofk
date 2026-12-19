@@ -42,7 +42,7 @@ import {
   hit as toHit,
   trimMessages,
 } from "./pinball-logic";
-import { load, save } from "./scores";
+import { esc, load, save } from "./scores";
 import { audio, tone } from "./sound";
 
 type Action = "left" | "right" | "plunger" | "nudgeR" | "nudgeL" | "nudgeU";
@@ -822,7 +822,7 @@ export function initPinball(el: HTMLElement) {
           ? ""
           : fresh.includes(i)
             ? `<input data-row="${i}" maxlength="24" aria-label="Your name, rank ${i + 1}">`
-            : e.name.replace(/</g, "&lt;");
+            : esc(e.name);
         return `<tr><td>${i + 1}</td><td>${name}</td><td>${e ? fmt(e.score) : ""}</td></tr>`;
       }).join("");
       for (const inp of body.querySelectorAll<HTMLInputElement>("input"))

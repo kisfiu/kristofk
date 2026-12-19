@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esc } from "./card-table";
+import { esc } from "./scores";
 
 describe("esc", () => {
   it("escapes a nickname for innerHTML and attributes instead of dropping characters", () => {

@@ -2,14 +2,12 @@
 // Auto-Play, a panel in the middle, the Score History dialog, the bots' turn loop, and timers that end with the game.
 import { back, face } from "./card-art";
 import { type Card, cardName } from "./cards";
+import { esc } from "./scores";
 import type { ZoneApi } from "./zone-ui";
 
 export type Trick = { p: number; c: Card }[];
 export const BOT_MS = 650;
 const TRICK_MS = 1100;
-const ENTITY: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-/** Escapes text for innerHTML, attributes included. */
-export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ENTITY[c]);
 
 /** A score table; the first cell of each row is its heading. */
 export const sheet = (rows: string[][], head: string[]) =>
