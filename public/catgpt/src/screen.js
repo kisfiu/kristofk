@@ -63,6 +63,7 @@ export function makeScreen(room, cat, state, hear) {
     if (typing.paper) note.style.cssText += 'white-space:pre-line;font-size:11px;line-height:1.25'
     note.style.rotate = `${(Math.random() - .5) * 7}deg`
     notes.prepend(note)
+    room.printNote?.(typing.paper ? HELP[0] : typing.text)   // and a paper one on the desk, for the cat
     const live = notes.querySelectorAll('.paper:not(.fade)')
     if (live.length > NOTES) { const old = live[live.length - 1]; old.classList.add('fade'); setTimeout(() => old.remove(), 1200) }
     typing = null; dirty = true

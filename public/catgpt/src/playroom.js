@@ -107,6 +107,7 @@ export function makeRoom(scene) {
         }
       }
       t.pos.addScaledVector(t.vel, dt)
+      if (t.pos.y - t.h / 2 < ground) t.pos.y = ground + t.h / 2   // a fast fall lands on what was under it, not past it
       t.pos.x = Math.min(ROOM.x1 - t.r, Math.max(ROOM.x0 + t.r, t.pos.x)); t.pos.z = Math.min(ROOM.z1 - t.r, Math.max(ROOM.z0 + t.r, t.pos.z))
       if (air) t.q.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(t.spin.x * dt, t.spin.y * dt, t.spin.z * dt)))
       else {   // settle upright, or on its side once it has fallen over; balls keep rolling

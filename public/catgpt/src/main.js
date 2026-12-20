@@ -2,7 +2,7 @@
 // Everything is drawn into a texture first, then a paper pass makes it look hand-drawn in marker: wobbly ink outlines,
 // streaks over every colour, violet shadows, a few dark strokes in the deepest shadows, a little paper showing through.
 import * as THREE from '../vendor/three.module.js'
-import { NOISE } from './kit.js'
+import { NOISE, slowFrames } from './kit.js'
 import { makeRoom } from './room.js'
 import { makeSky } from './sky.js'
 import { loadCat } from './orange-cat.js'
@@ -90,15 +90,31 @@ const post = new THREE.ShaderMaterial({
 const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
 postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post))
 
+// quality 2 / 1 / 0: pixel ratio (up to 2 / 1 / .75) and the sun's shadow (2048 / 1024 / off); one step down whenever 3 s of frames run under 40 fps.
+// ?quality=0|1|2 pins a step (no stepping)
+const pinned = new URLSearchParams(location.search).get('quality')
+let quality = pinned == null ? 2 : clampQ(+pinned), slow = slowFrames()
+function clampQ(q) { return Math.max(0, Math.min(2, Math.round(q) || 0)) }
+function setQuality(q) {
+  quality = clampQ(q)
+  scene.traverse(o => {
+    if (!o.isLight || !o.shadow) return
+    o.userData.shadows ??= o.castShadow   // which lights cast one at all (the sun)
+    o.castShadow = o.userData.shadows && quality > 0
+    const n = quality === 2 ? 2048 : 1024
+    if (o.castShadow && o.shadow.mapSize.x !== n) { o.shadow.mapSize.set(n, n); o.shadow.map?.dispose(); o.shadow.map = null }
+  })
+  resize()
+}
 function resize() {
-  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, w < 700 ? 1.25 : 2)   // phones: the paper pass and sky shader run on every pixel
+  const w = innerWidth, h = innerHeight, dpr = quality === 2 ? Math.min(devicePixelRatio, w < 700 ? 1.25 : 2) : quality === 1 ? 1 : .75   // phones: the paper pass and sky shader run on every pixel
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false)
   rt.setSize(w * dpr, h * dpr); post.uniforms.res.value.set(w * dpr, h * dpr); post.uniforms.dpr.value = dpr
   camera.aspect = w / h
   camera.fov = Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) * Math.max(1, 1.5 / camera.aspect))))   // narrow screens: wider lens so the room still fits; past 100° a phone shows a tiny room and a tiny cat
   camera.position.copy(EYE); camera.lookAt(AT); camera.updateProjectionMatrix()
 }
-addEventListener('resize', resize); resize()
+addEventListener('resize', resize); setQuality(quality)
 
 function render() {
   renderer.setRenderTarget(rt); renderer.render(scene, camera)
@@ -146,8 +162,8 @@ function tick(dt, t) {
   if (label !== shown) note.textContent = shown = label
 }
 const ctl = { speed: 1 }   // the admin panel's clock: 0 pauses, .25 slow motion, 4 = four normal steps a frame
-Object.assign(window, { cat, room, brain, sky, chat, tick, ctl, render, view: { renderer, scene, camera } })   // for headless checks
+Object.assign(window, { cat, room, brain, sky, chat, tick, ctl, render, setQuality, quality: () => quality, view: { renderer, scene, camera } })   // for headless checks
 let last = performance.now() / 1000, vt = last   // vt: the cat's clock, which the admin panel can slow down or speed up
-renderer.setAnimationLoop(() => { const t = performance.now() / 1000, dt = Math.min(t - last, .05); last = t; for (let k = ctl.speed; k > 0; k--) { const d = dt * Math.min(1, k); tick(d, vt += d) } render() })
-document.addEventListener('visibilitychange', () => { last = performance.now() / 1000 })
+renderer.setAnimationLoop(() => { const t = performance.now() / 1000, dt = Math.min(t - last, .05); if (slow(t - last) && pinned == null && quality > 0) setQuality(quality - 1); last = t; for (let k = ctl.speed; k > 0; k--) { const d = dt * Math.min(1, k); tick(d, vt += d) } render() })
+document.addEventListener('visibilitychange', () => { last = performance.now() / 1000; slow = slowFrames() })   // a hidden tab's gap is not a slow frame
 if (new URLSearchParams(location.search).has('admin')) import('./admin.js').then(m => m.makeAdmin())   // ?admin: the command centre

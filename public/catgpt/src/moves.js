@@ -15,6 +15,7 @@ const E = (x = 0, y = 0, z = 0, o = 'XYZ') => new THREE.Quaternion().setFromEule
 const SIDES = [['L', 1], ['R', -1]]   // after turning the model to face +z its l_ bones sit at +x
 const TAIL = ['tail_1', 'tail_2', 'tail_3', 'tail_4', 'tail_5', 'tail_6'], TAIL_R = .015   // the tail's radius, about
 const SPINE = ['spine_2', 'spine_3', 'spine_4']
+const SWAY = .2   // how much of the old per-step side sway and roll is left (Kristof, 2026-12-19: the whole body went to the sides every step)
 const LEGS = []
 for (const [S, x] of SIDES) {
   const s = S.toLowerCase()
@@ -58,12 +59,14 @@ const GAITS = {
 const mix = (a, b, k) => Object.fromEntries(Object.keys(a).map(n => [n, n === 'off' ? (k < .5 ? a : b).off : a[n] + (b[n] - a[n]) * k]))
 const gaitFor = v => { const t = smooth(clamp((v - .65) / .25)), g = smooth(clamp((v - 1.05) / .3)); return { ...mix(mix(GAITS.walk, GAITS.trot, t), GAITS.gallop, g), trot: t * (1 - g), gallop: g } }
 
+// how a cat carries its tail on its feet, by mood (tailUp 0 = level straight back, -.3 = 26° down, .55 = 33° up, 1.05 = 70° up; tailCurl lifts the tip into a hook)
+// relaxed: level or a little low, the tip hooked up; greeting: up with a question-mark tip; hunting: low and straight, the tip twitching; annoyed: swishing; scared: low, tucked
+export const TAILS = { relaxed: { tailUp: -.25, tailCurl: .35 }, greet: { tailUp: 1.05, tailCurl: .5 }, hunt: { tailUp: -.3, tailCurl: .05 }, annoyed: { tailUp: -.05, tailCurl: .15 }, scared: { tailUp: -.75, tailCurl: -.35 } }
 const RATE = { headPitch: 6, headYaw: 6.5, headRoll: 5, neck: 4.5, neckLift: 4.2, ears: 7, lid: 6, jaw: 8, hipY: 3, hipZ: 3, hipPitch: 2.7, hipRoll: 2.4, arch: 2.5, chest: 2.6, bend: 3.2,
   tailUp: 2, tailCurl: 1.8, tailSide: 1.8, tailWrap: 1.6 }
 export function makeCat(rig, { height = .3 } = {}) {
   // stand the model in its rest pose, turned to face +z, scaled so the head bone is `height` up, feet on the floor
   const o = rig.cat
-  rig.action?.stop()
   const B = {}, skinned = []
   o.traverse(n => { if (n.isBone) B[n.name.replace(/^j_/, '').replace(/_\d+$/, '')] = n; if (n.isSkinnedMesh) skinned.push(n) })
   skinned[0].skeleton.pose()
@@ -100,7 +103,7 @@ export function makeCat(rig, { height = .3 } = {}) {
     return best
   })()
   const st = {
-    pose: 'stand', p: { ...BASE }, want: { ...BASE }, legs: {}, gw: 0, phase: 0, feet: {}, acts: [], t: 0, speed: 0, turn: 0, x: 0, z: 0, yaw: 0,
+    pose: 'stand', tailMode: 'relaxed', p: { ...BASE }, want: { ...BASE }, legs: {}, gw: 0, lift: 0, phase: 0, feet: {}, acts: [], t: 0, speed: 0, turn: 0, x: 0, z: 0, yaw: 0,
     look: null, feed: null, feedT: 0, feedLift: 0, mood: {}, blink: 0, nextBlink: 2, sacc: [0, 0], nextSacc: 1, y: 0, fly: 0, jump: null, legW: 5.5, G: gaitFor(0), paws: [], reach: {}, ear: [0, 0], nextEar: 3, eye: [0, 0], earS: [0, 0], v: 0, tv: 0, vel: {}, feedSeed: 0,
   }
   const D = {}, qa = new THREE.Quaternion(), qr = new THREE.Quaternion()
@@ -138,8 +141,10 @@ export function makeCat(rig, { height = .3 } = {}) {
     const calm = 1 - q.sleepy, T = t + tm.seed, g = st.gw
     // slow sweeps 0.1-0.5 Hz whose size itself drifts, so the tail sometimes all but holds still
     const hold = smooth(clamp(.5 + .9 * Math.sin(T * .21) * Math.sin(T * .087 + 2)))
-    const sweep = (.3 * Math.sin(T * .9) + .16 * Math.sin(T * 2.1 + 1.3) + .07 * Math.sin(T * 3.3 + .4)) * hold * calm * (1 - .6 * g)
-    if ((tm.next -= dt) < 0 && !tm.flick) { tm.flick = { t: 0, dur: .12 + Math.random() * .14, side: Math.random() < .5 ? -1 : 1, big: .4 + Math.random() * .5 }; tm.next = 3 + Math.random() * 9 }   // tip flick: 80-250 ms out and back
+    const mode = st.tailMode, lash = mode === 'annoyed' ? 1 : 0, hunt = mode === 'hunt' ? 1 : 0, still = mode === 'scared' ? .15 : 1
+    const sweep = (.3 * Math.sin(T * .9) + .16 * Math.sin(T * 2.1 + 1.3) + .07 * Math.sin(T * 3.3 + .4)) * (hold * (1 - hunt * .7) + lash) * calm * still * (1 - .6 * g)
+      + lash * .55 * Math.sin(T * 5.5) * Math.sin(T * .37 + 1) ** 2 * calm   // annoyed: the whole tail swishes side to side, in bursts
+    if ((tm.next -= dt) < 0 && !tm.flick) { tm.flick = { t: 0, dur: .12 + Math.random() * .14, side: Math.random() < .5 ? -1 : 1, big: .4 + Math.random() * .5 }; tm.next = hunt ? .4 + Math.random() * 1.4 : 3 + Math.random() * 9 }   // tip flick: 80-250 ms out and back; hunting, every second or so
     let fl = 0
     if (tm.flick) { const u = (tm.flick.t += dt) / tm.flick.dur; fl = u < 1 ? Math.sin(Math.PI * u) ** 2 * tm.flick.side * tm.flick.big * calm : 0; if (u >= 1) tm.flick = null }
     TAIL.forEach((n, i) => {
@@ -222,6 +227,7 @@ export function makeCat(rig, { height = .3 } = {}) {
         const lead = T * (1 - G.duty) * (1 - s) + T * G.duty * .5
         const turnAhead = st.tv * Math.min(lead, .22)   // only a little of the turn: a paw can't reach far round the body
         const land = home.sub(c).applyAxisAngle(V(0, 1, 0), turnAhead).add(c).addScaledVector(vel.clone().applyAxisAngle(V(0, 1, 0), turnAhead / 2), lead * (l.front ? 1 + .9 * G.trot : 1))   // a trot's front paws land further ahead: the body has moved on by the time they take weight, and a short step left the leg stretched out behind (turning, 3.3 cm short, now 2.2)
+        st.keepIn?.(land)   // a step never lands in a wall (the brain sets keepIn): a cat facing its wall on the shelf reached through it
         f.cur.lerpVectors(f.from, land, s * s * (3 - 2 * s))   // eased at both ends, steady through the middle
         const out = short(f.cur); if (out > 0) f.cur.addScaledVector(ax, sd * out)   // round the planted partner, not through it
         f.cur.y = land.y + (l.front ? G.liftF : G.liftH) * smooth(clamp(s / .28)) * smooth(clamp((1 - s) / .38)); f.s = s   // up quickly, held level through the swing, lowered onto the floor
@@ -254,13 +260,14 @@ export function makeCat(rig, { height = .3 } = {}) {
       if (J.stage === 'land' && J.t > .45) { st.jump = null; J.done?.() }
       if (J.stage === 'crouch') {
         const k = smooth(clamp(J.t / .4)), w = smooth(clamp((J.t - .4) / .15)) * (1 - smooth(clamp((J.t - .75) / .1)))
-        Object.assign(jw, { hipY: -.06 * k, chest: -.12 * k, neckLift: -.25 * k, tailUp: .2, hipX: .009 * w * Math.sin(J.t * 26), tailSide: .25 * w * Math.sin(J.t * 13) })   // the butt wiggle
+        Object.assign(jw, { hipY: -.06 * k, chest: -.12 * k, neckLift: -.25 * k, tailUp: -.1, hipX: .009 * w * Math.sin(J.t * 26), tailSide: .25 * w * Math.sin(J.t * 13) })   // the butt wiggle
       } else if (J.stage === 'air') {
         const u = J.t / J.dur, P = J.from.clone().lerp(J.to, u), dy = J.to.y - J.from.y
         P.y += J.arc * 4 * u * (1 - u)
         const vy = (dy + J.arc * 4 * (1 - 2 * u)) / J.dur, vh = Math.hypot(J.to.x - J.from.x, J.to.z - J.from.z) / J.dur
         st.x = P.x; st.y = P.y; st.z = P.z
-        Object.assign(jw, { hipPitch: clamp(Math.atan2(vy, vh) * .6, -.6, .6), tailUp: .5, neckLift: -.05 })
+        const pitch = clamp(Math.atan2(vy, vh) * .6, -.6, .6)
+        Object.assign(jw, { hipPitch: pitch, tailUp: .15 - 1.2 * pitch, tailCurl: .1, neckLift: -.05 })   // the tail as a counterweight: trailing in line on the way up, swung up as the front dips for the landing
         pose = { ...(u < .45 ? AIR_UP : AIR_DOWN), p: {} }
       } else Object.assign(jw, { hipY: -.06 * (1 - smooth(clamp(J.t / .45))), chest: -.1 * (1 - J.t / .45) })
     }
@@ -268,10 +275,10 @@ export function makeCat(rig, { height = .3 } = {}) {
     st.yaw += st.tv * dt
     st.x += Math.sin(st.yaw) * st.v * dt; st.z += Math.cos(st.yaw) * st.v * dt
     const G = st.G, flight = G.gallop * .025 * Math.max(0, Math.sin(st.phase * Math.PI * 2 - 1.2))   // the gallop's flight phase
-    root.position.set(st.x, st.y + flight * st.gw, st.z); root.rotation.y = st.yaw
+    root.position.set(st.x, st.y + flight * st.gw + st.lift, st.z); root.rotation.y = st.yaw
     root.updateMatrixWorld(true)
 
-    Object.assign(st.want, BASE, pose.p, jw)
+    Object.assign(st.want, BASE, pose.p, st.pose === 'stand' ? TAILS[st.tailMode] ?? TAILS.relaxed : {}, jw)   // on its feet the tail shows the mood; sitting and lying keep it wrapped or curled
     for (const k in st.mood) st.want[k] += st.mood[k]   // the brain's mood on top of the pose: ears flat, slow blink, crouch
     if ((st.nextSacc -= dt) < 0) { st.nextSacc = 1.5 + Math.random() * 3.5; st.sacc = [(Math.random() - .5) * .9, (Math.random() - .5) * .35] }
     const awake = 1 - st.want.sleepy
@@ -281,9 +288,11 @@ export function makeCat(rig, { height = .3 } = {}) {
       st.want.headPitch += clamp(Math.atan2(L.y, Math.hypot(L.x, L.z)), -.5, .6) * awake
     } else { st.want.headYaw += st.sacc[0] * awake; st.want.headPitch += st.sacc[1] * awake }
     const g = st.gw
-    if (g > .3) {   // walking: tail up in a curve, head lower; running: head forward, tail streaming back
+    if (g > .3) {   // walking: tail as the mood carries it, head lower; running: head forward, tail streaming back
       const run = G.trot * .5 + G.gallop
-      Object.assign(st.want, { tailUp: .55 - .45 * run, tailCurl: .32 - .3 * run }); st.want.neckLift -= (.3 + .2 * run) * g; st.want.headPitch -= .12 * g
+      const c0 = TAILS[st.tailMode] ?? TAILS.relaxed
+      if (!J) Object.assign(st.want, { tailUp: c0.tailUp + (.1 - c0.tailUp) * run, tailCurl: c0.tailCurl + (.02 - c0.tailCurl) * run })   // running: out straight behind, for balance
+      st.want.neckLift -= (.3 + .2 * run) * g; st.want.headPitch -= .12 * g
       st.want.bend += clamp(st.tv * .45, -.6, .6) * g   // the spine bends into the turn
     }
     // overlapping action: eyes and head move first, the body follows, the tail comes last
@@ -310,19 +319,21 @@ export function makeCat(rig, { height = .3 } = {}) {
     const bH = st.gw * G.bob * (1 + Math.cos(4 * Math.PI * st.phase)) / 2 * (1 - G.gallop), bF = st.gw * G.bob * .8 * (1 + Math.cos(4 * Math.PI * (st.phase - .2))) / 2 * (1 - G.gallop)
     const bob = bH
     q.hipPitch += (bH - bF) / .22
-    q.hipX += st.gw * .006 * sw * (1 - G.gallop)   // weight shifts over the supporting legs
+    // side-to-side: a real cat's trunk glides in a near straight line while the legs step under it; these were 5x bigger and the whole body swayed every step
+    const lat = st.gw * SWAY
+    q.hipX += lat * .006 * sw * (1 - G.gallop)   // weight shifts a little over the supporting legs
     q.arch += st.gw * G.gallop * .32 * Math.cos(ph - .9); q.hipPitch += st.gw * G.gallop * .12 * Math.sin(ph - .9)   // gallop: the spine folds and stretches
     const breath = Math.sin(t * (st.pose === 'sleep' ? 1.6 : 2.4)) * .012
 
     // hips: spine_1 (tail root) and hips (hind legs) share one pivot
     const s = o.scale.x * model.scale.x, off = V(q.hipX, q.hipY - bob, q.hipZ).applyQuaternion(root.getWorldQuaternion(qr))
     for (const n of ['spine_1', 'hips']) B[n].position.copy(rest[n].local).add(off.clone().applyQuaternion(B[n].parent.getWorldQuaternion(qa).invert()).divideScalar(s))
-    const dButt = E(-q.hipPitch, q.bend * .3 + st.gw * .07 * sw, q.hipRoll + st.gw * .06 * sw, 'YXZ')   // hips sway and roll over the supporting hind leg
+    const dButt = E(-q.hipPitch, q.bend * .3 + lat * .07 * sw, q.hipRoll + lat * .06 * sw, 'YXZ')   // hips sway and roll over the supporting hind leg
     put('spine_1', dButt); put('hips', dButt)
     let dS = dButt
-    SPINE.forEach((n, i) => { dS = dS.clone().multiply(E(q.arch / 3 + (i ? q.chest / 2 : 0) + breath * (i === 2), q.bend * .15 - st.gw * (.035 * sw + .03 * swF) / 3, -st.gw * (i === 2 ? .1 : .03) * (sw + swF))); put(n, dS) })   // spine wiggles, shoulders roll against the hips
+    SPINE.forEach((n, i) => { dS = dS.clone().multiply(E(q.arch / 3 + (i ? q.chest / 2 : 0) + breath * (i === 2), q.bend * .15 - lat * (.035 * sw + .03 * swF) / 3, -lat * (i === 2 ? .1 : .03) * (sw + swF))); put(n, dS) })   // spine wiggles, shoulders roll against the hips
     // neck and head: the head holds its own line in the world unless it follows the body
-    const look = E(-q.headPitch + st.gw * .03 * Math.sin(2 * ph + .6), q.headYaw - st.gw * .04 * swF, q.headRoll, 'YXZ')   // a small nod each step, the head steady against the shoulders
+    const look = E(-q.headPitch + st.gw * .03 * Math.sin(2 * ph + .6), q.headYaw - lat * .04 * swF, q.headRoll, 'YXZ')   // a small nod each step, the head steady against the shoulders
     const toward = new THREE.Quaternion().slerp(dS.clone().invert().multiply(look), .25 * (1 - q.follow))
     const dN0 = dS.clone().multiply(toward).multiply(E((q.neck + q.neckLift) / 2, q.bend * .15, 0))
     put('neck_base', dN0)
@@ -382,6 +393,16 @@ export function makeCat(rig, { height = .3 } = {}) {
       }
       solveLeg(l, root.localToWorld(toeL), root.localToWorld(jointL))
     }
+    // rolling over to sleep swings the legs and body down through what it lies on (12 cm from a loaf): lift the whole cat by as much as it sinks, easing it back down as it settles
+    let need = 0
+    if (Math.abs(st.p.hipRoll) > .05) {
+      let low = Infinity
+      for (const [n, r] of [['l_palm', .022], ['r_palm', .022], ['l_wrist', .02], ['r_wrist', .02], ['l_ankle', .02], ['r_ankle', .02], ['l_ball', .02], ['r_ball', .02], ['spine_2', .07], ['spine_4', .065], ['hips', .065]]) low = Math.min(low, wp(B[n]).y - r)
+      need = clamp(st.y + st.lift - low, 0, .14)
+    }
+    const up = Math.max(0, need - st.lift)
+    if (up > 0) { st.lift = need; root.position.y += up; root.updateMatrixWorld(true) }   // up at once, this frame (the pose is already there)
+    else st.lift += (need - st.lift) * Math.min(1, dt * 6)   // down gently
     st.paws = ['l_palm', 'r_palm'].map(n => wp(B[n]))
   }
 
@@ -392,6 +413,7 @@ export function makeCat(rig, { height = .3 } = {}) {
     meow(n = 2) { st.acts.push({ kind: 'meow', t0: st.t, dur: .42 * n + .15, n }) },
     yawn() { st.acts.push({ kind: 'yawn', t0: st.t, dur: 2.8 }) },
     lookAt(v) { st.look = v },
+    tail(mode) { st.tailMode = TAILS[mode] ? mode : 'relaxed' },   // relaxed | greet | hunt | annoyed | scared
     feed(mode) { if (mode && !st.feed) { st.feedT = 0; st.feedSeed = Math.random() * .5 }; st.feed = mode },   // 'eat' | 'drink' | null: the head work above, with pose 'eat'
     muzzle() { return nose.m.localToWorld(nose.m.getVertexPosition(nose.i, V())) },   // where the cat's nose is
     mood(m = {}) { st.mood = m },

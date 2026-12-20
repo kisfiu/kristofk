@@ -44,7 +44,7 @@ const SPAN = [0, 0]   // span() fills and returns this: read it before the next 
 const span = (pts, d) => { let lo = Infinity, hi = -Infinity; for (const p of pts) { const v = p.x * d.x + p.z * d.z; if (v < lo) lo = v; if (v > hi) hi = v } SPAN[0] = lo; SPAN[1] = hi; return SPAN }
 // rect() fills the rectangle it is given (the callers' scratch ones); apart() returns a scratch vector: use it before the next call
 const newRect = () => ({ q: [V(), V(), V(), V()], y0: 0, y1: 0, x0: 0, x1: 0, z0: 0, z1: 0 })
-const RECT_A = newRect(), RECT_B = newRect(), AXES = [V(), V(), V(), V()], PUSH = V(), TB = new THREE.Box3()
+const RECT_A = newRect(), RECT_B = newRect(), AXES = [V(), V(), V(), V()], PUSH = V(), TB = new THREE.Box3(), BP = V()
 const NO_CONTACTS = [], DIFF = V(), UP = V(), WANT = V(), TILT = V(), RV = V(), Q = new THREE.Quaternion(), E = new THREE.Euler()   // scratch for the per-frame physics
 const rect = (b, r) => { r.q[0].set(b.min.x, 0, b.min.z); r.q[1].set(b.max.x, 0, b.min.z); r.q[2].set(b.max.x, 0, b.max.z); r.q[3].set(b.min.x, 0, b.max.z)
   r.y0 = b.min.y; r.y1 = b.max.y; r.x0 = b.min.x; r.x1 = b.max.x; r.z0 = b.min.z; r.z1 = b.max.z; return r }
@@ -315,7 +315,7 @@ export function makeRoom(scene) {
   for (const x of [B.x0 + .05, B.x1 - .05, bx]) box(g, .06, .28, .06, wood('#6a3a20'), x, 0, B.z1 - .05)
   box(g, bw - .02, B.y - .34, bd - .02, '#f4f6ee', bx, .34, bz)   // mattress and sheet, up to where the cat walks
   box(g, bw * .8, .08, bd + .05, new THREE.MeshLambertMaterial({ map: tx.blanket }), B.x1 - bw * .4 + .02, B.y - .078, bz + .03)
-  box(g, .5, .15, .7, '#ffffff', B.x0 + .3, B.y, bz - .08, { ry: .1, rz: .12 }).userData.soft = true   // pillow: the cat sinks into it
+  const pillow = box(g, .5, .15, .7, '#ffffff', B.x0 + .3, B.y, bz - .08, { ry: .1, rz: .12 }); pillow.userData.soft = true   // pillow: the cat sinks into it
   box(g, .08, .9, bd, wood('#6a3a20'), B.x0 - .05, 0, bz, { kx: .02 })   // headboard against the window wall, just outside the bed's top
   part('bed')
 
@@ -384,13 +384,30 @@ export function makeRoom(scene) {
 
   const BOWL = { r: .07, h: .045 }
   // food and water bowls near the front; level 0 (empty) to 1 (full), the cat eats it down, a click fills it
-  const bowls = [['food', -1.04, '#c2483a', '#7a4a2a'], ['water', -.81, '#3b5fa0', '#8fd0ec']].map(([kind, x, col, fill]) => {
-    const b = cyl(g, BOWL.r, .055, BOWL.h, col, x, 0, 1.1, 18); b.receiveShadow = true
-    const f = new THREE.Mesh(new THREE.CircleGeometry(.058, 16).rotateX(-Math.PI / 2), mat(fill)); g.add(f)
+  // one closed lathe each: foot ring, belly, rolled rim, then the glazed inside down to its floor; outside in colour, inside cream
+  const PROFILE = [[0, 0], [.05, 0], [.054, .004], [.051, .009], [.06, .026], [.067, .038], [.071, .043], [.069, .046], [.064, .046], [.058, .04], [.045, .012], [0, .012]]
+  const INSIDE = 8, wallR = y => .045 + (y - .012) * .013 / .028   // INSIDE: the first inner point; wallR: the inner wall's radius at height y
+  const kibble = new THREE.IcosahedronGeometry(.0075, 0).scale(1, .6, 1), kr = rng(7)   // own seed: the room's r() sequence stays as it was
+  const bowls = [['food', -1.04, '#2aa198'], ['water', -.81, '#a07ad6']].map(([kind, x, col]) => {
+    const geo = new THREE.LatheGeometry(PROFILE.map(([r, y]) => new THREE.Vector2(r, y)), 28), n = PROFILE.length, out = new THREE.Color(col), cream = new THREE.Color('#f6ead0'), c = []
+    for (let i = 0; i < geo.attributes.position.count; i++) c.push(...(i % n >= INSIDE ? cream : out).toArray())
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3))
+    const b = new THREE.Mesh(geo, mat('#ffffff', { vertexColors: true })); b.position.set(x, 0, 1.1); b.castShadow = b.receiveShadow = true; g.add(b)
+    const f = new THREE.Group(); g.add(f)   // what is in it: kibble on a brown bed, or water with a glint
+    if (kind === 'food') {
+      f.add(new THREE.Mesh(new THREE.CircleGeometry(.058, 24).rotateX(-Math.PI / 2), mat('#6b3a1c')))
+      for (let k = 0; k < 70; k++) {
+        const a = kr() * Math.PI * 2, d = Math.sqrt(kr()) * .05, o = new THREE.Mesh(kibble, mat(['#a8642e', '#8a4f24', '#c27a3a'][k % 3]))
+        o.position.set(Math.cos(a) * d, .003 + .007 * (1 - d / .05) + kr() * .003, Math.sin(a) * d); o.rotation.set(kr() * 3, kr() * 3, kr() * 3); f.add(o)
+      }
+    } else {
+      f.add(new THREE.Mesh(new THREE.CircleGeometry(.058, 24).rotateX(-Math.PI / 2), mat('#4fb3e6', { transparent: true, opacity: .88 })))
+      const glint = new THREE.Mesh(new THREE.RingGeometry(.03, .037, 16, 1, .6, 1.3).rotateX(-Math.PI / 2), mat('#eefaff')); glint.position.y = .001; f.add(glint)
+    }
     const bowl = { kind, pos: V(x, 0, 1.1), r: BOWL.r, h: BOWL.h, level: 1, mesh: f }   // r: the rim's radius, h: its height
     return bowl
   })
-  const showBowls = () => { for (const b of bowls) { b.mesh.position.set(b.pos.x, .008 + .032 * b.level, b.pos.z); b.mesh.scale.setScalar(.75 + .25 * b.level); b.mesh.visible = b.level > .02 } }
+  const showBowls = () => { for (const b of bowls) { const y = .012 + .028 * b.level; b.mesh.position.set(b.pos.x, y, b.pos.z); b.mesh.scale.set(wallR(y) / .058, 1, wallR(y) / .058); b.mesh.visible = b.level > .02 } }
   showBowls()
   part('bowls')
 
@@ -436,7 +453,30 @@ export function makeRoom(scene) {
   add(bookG, .08, .03, V(.27, dy + .015, 1.6), { name: 'book' })
   const note = new THREE.Mesh(new THREE.BoxGeometry(.1, .004, .075), mat('#f4ecc8')); note.rotation.y = -.4
   const noteG = new THREE.Group(); noteG.add(note)
-  add(noteG, .05, .004, V(.3, dy + .002, 1.42), { name: 'paper note' })
+  add(noteG, .05, .004, V(.3, dy + .002, 1.42), { name: 'paper note' }).paper = true
+  // answer notes: screen.js prints every cat answer on one and none ever goes; it lands on a clear spot of the desk, or once the desk is full on top of what lies there,
+  // and is a thing like the rest (pushed, swatted off). Paper slides over paper: notes don't shove each other, they rest on each other (support()), so 100 make piles.
+  const rnd = THREE.MathUtils.randFloat
+  function printNote(text) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 96
+    const x = c.getContext('2d'); x.fillStyle = '#f4ecc8'; x.fillRect(0, 0, 128, 96); x.fillStyle = '#3a3550'; x.font = '14px sans-serif'
+    let line = '', y = 18
+    for (const w of text.split(' ')) { if (x.measureText(line + w).width > 116 && line) { x.fillText(line, 6, y); line = ''; y += 16 } line += w + ' ' }
+    if (y < 96) x.fillText(line, 6, y)
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace
+    const mesh = new THREE.Mesh(note.geometry, new THREE.MeshLambertMaterial({ map })); mesh.rotation.y = rnd(-.6, .6)
+    const G = new THREE.Group(); G.add(mesh)
+    const onDesk = things.filter(t => Math.abs(t.pos.y - dy) < .15)
+    let at = null
+    for (let i = 0; i < 40 && !at; i++) { const P = V(rnd(SURF[1].x0 + .07, SURF[1].x1 - .07), dy + .002, rnd(DESK.z0 + .07, DESK.z1 - .07)); if (onDesk.every(t => Math.hypot(t.pos.x - P.x, t.pos.z - P.z) > t.r + .065)) at = P }
+    if (!at) {   // no clear spot: it drops onto whatever lies there
+      at = V(rnd(-.03, .55), 0, rnd(1.2, 1.7))
+      at.y = Math.max(dy, ...things.filter(u => u.paper && u.box?.containsPoint(BP.set(at.x, u.box.min.y, at.z))).map(u => u.box.max.y)) + .01
+    }
+    const t = add(G, .05, .004, at, { name: 'paper note' }); t.paper = true; mesh.castShadow = false   // 100 of them: no extra draw in the shadow pass
+    t.mesh.position.copy(t.pos); bounds(t)   // ready for the tail's pushOut before the next update
+    return t
+  }
   const mouse = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 8), mat('#d6caa2')); mouse.scale.set(.8, .45, 1.2)
   const mouseG = new THREE.Group(); mouseG.add(mouse)
   add(mouseG, .035, .027, V(.51, dy + .0135, 1.6), { name: 'computer mouse' })
@@ -465,8 +505,15 @@ export function makeRoom(scene) {
   function support(t) {
     let y = 0
     for (const s of SUPPORT) if (t.pos.x > s.x0 && t.pos.x < s.x1 && t.pos.z > s.z0 && t.pos.z < s.z1 && s.y <= t.pos.y - t.lo + .02) y = Math.max(y, s.y)
+    const p = pillowUnder(t); if (p <= t.pos.y - t.lo + .02) y = Math.max(y, p)
+    for (const u of things) { const b = u.box; if (u.paper && b && u !== t && t.pos.x > b.min.x && t.pos.x < b.max.x && t.pos.z > b.min.z && t.pos.z < b.max.z && b.min.y < t.box.min.y - .001 && b.max.y <= t.box.min.y + .02) y = Math.max(y, b.max.y) }   // a note lying lower under it
     return y
   }
+  // the pillow's top, a tilted plane (7°): things land and rest on it (the cat sinks into it instead); -1 off the pillow. Under a thing: the plane's
+  // highest point under its footprint shrunk to half: a ball touches at its centre, a box at its uphill corner; this is between the two
+  const PIL = { inv: pillow.quaternion.clone().invert(), top: V(0, .15, 0).applyQuaternion(pillow.quaternion).add(pillow.position), n: V(0, 1, 0).applyQuaternion(pillow.quaternion) }, PL = V()
+  const pillowAt = (x, z) => { const y = PIL.top.y - (PIL.n.x * (x - PIL.top.x) + PIL.n.z * (z - PIL.top.z)) / PIL.n.y; PL.set(x, y, z).sub(PIL.top).applyQuaternion(PIL.inv); return Math.abs(PL.x) < .25 && Math.abs(PL.z) < .35 ? y : -1 }
+  const pillowUnder = t => { if (pillowAt(t.pos.x, t.pos.z) < 0) return -1; const b = t.box, x = t.pos.x, z = t.pos.z, hx = (b.max.x - b.min.x) / 4, hz = (b.max.z - b.min.z) / 4; return Math.max(pillowAt(x - hx, z - hz), pillowAt(x + hx, z - hz), pillowAt(x - hx, z + hz), pillowAt(x + hx, z + hz)) }
   const prev = [], CV = []   // last contact positions and their speeds, reused every frame
   const out = (t, m) => { t.pos.add(m); t.mesh.position.copy(t.pos); t.box.translate(m); const n = DIFF.copy(m).normalize(), v = t.vel.dot(n); if (v < 0) t.vel.addScaledVector(n, -v) }   // (DIFF: scratch)
   function update(dt, contacts = NO_CONTACTS) {
@@ -500,6 +547,7 @@ export function makeRoom(scene) {
         }
       }
       t.pos.addScaledVector(t.vel, dt)
+      if (t.pos.y - t.lo < ground) t.pos.y = ground + t.lo   // a fast fall lands on what was under it, not past it (one frame can drop 15 cm: through the bed)
       t.pos.x = Math.min(ROOM.x1 - .1 - t.r, Math.max(ROOM.x0 + .1 + t.r, t.pos.x)); t.pos.z = Math.min(ROOM.z1 + .1 - t.r, Math.max(ROOM.z0 + t.r, t.pos.z))
       if (air) t.q.premultiply(Q.setFromEuler(E.set(t.spin.x * dt, t.spin.y * dt, t.spin.z * dt)))
       else {
@@ -518,12 +566,12 @@ export function makeRoom(scene) {
       moved = false
       for (let i = 0; i < things.length; i++) {
         const t = things[i]
-        for (const s of solid) { const m = apart(t.box, s); if (m) { out(t, m); moved = true } }
+        for (const s of solid) { if (s.soft && t.box.min.y >= pillowUnder(t) - .005 && pillowUnder(t) > 0) continue; const m = apart(t.box, s); if (m) { out(t, m); moved = true } }   // on the pillow: not pushed off its side
         for (const c of contacts) if (c.tail) {
           TB.min.set(c.p.x - c.r, c.p.y - c.r, c.p.z - c.r); TB.max.set(c.p.x + c.r, c.p.y + c.r, c.p.z + c.r)
           const m = apart(t.box, rect(TB, RECT_B)); if (m) { out(t, m); moved = true }
         }
-        for (let j = i + 1; j < things.length; j++) { const u = things[j], m = apart(t.box, rect(u.box, RECT_B)); if (m) { m.multiplyScalar(.5); out(t, m); out(u, m.negate()); moved = true } }
+        for (let j = i + 1; j < things.length; j++) { const u = things[j]; if (t.paper && u.paper) continue; const m = apart(t.box, rect(u.box, RECT_B)); if (m) { m.multiplyScalar(.5); out(t, m); out(u, m.negate()); moved = true } }
       }
     }
     // the dangling toy: a damped pendulum; a paw (or the head) passing through the pom gives it a push
@@ -549,7 +597,7 @@ export function makeRoom(scene) {
     const ax = V(e[0], 0, e[2]).lengthSq() > 1e-6 ? V(e[0], 0, e[2]).normalize() : V(1, 0, 0), az = V(-ax.z, 0, ax.x)
     const [u0, u1] = span(c, ax), [w0, w1] = span(c, az), ys = c.map(p => p.y)
     const q = [[u0, w0], [u1, w0], [u1, w1], [u0, w1]].map(([u, w]) => ax.clone().multiplyScalar(u).addScaledVector(az, w))
-    solid.push({ hung: /^drawing/.test(top.userData.part), q, ax, az, u0, u1, w0, w1, y0: Math.min(...ys), y1: Math.max(...ys), x0: Math.min(...q.map(p => p.x)), x1: Math.max(...q.map(p => p.x)), z0: Math.min(...q.map(p => p.z)), z1: Math.max(...q.map(p => p.z)) })
+    solid.push({ hung: /^drawing/.test(top.userData.part), soft: o.userData.soft, q, ax, az, u0, u1, w0, w1, y0: Math.min(...ys), y1: Math.max(...ys), x0: Math.min(...q.map(p => p.x)), x1: Math.max(...q.map(p => p.x)), z0: Math.min(...q.map(p => p.z)), z1: Math.max(...q.map(p => p.z)) })
   })
   update(0)
   // a ball of radius r at p (a point of the cat) out of the walls, the fixed pieces and the things: of each box it is in, the shortest of its six ways out that lands clear of every box
@@ -593,7 +641,7 @@ export function makeRoom(scene) {
     return wall() || any
   }
   const toyPos = () => { g.updateMatrixWorld(true); return pom.getWorldPosition(V()) }   // where the pom is now
-  return { group: g, toyPos, surfaces: SURF, blocks: BLOCK, things, update, reset, pushOut, lamps, screenLight, panes, monitor: pc, bowls, underBed: .28,
+  return { group: g, toyPos, surfaces: SURF, blocks: BLOCK, things, update, reset, printNote, pushOut, lamps, screenLight, panes, monitor: pc, bowls, underBed: .28,
     fill(kind) { for (const b of bowls) if (!kind || b.kind === kind) b.level = 1; showBowls() },
     eat(kind, amount) { const b = bowls.find(b => b.kind === kind), had = b.level; b.level = Math.max(0, b.level - amount); showBowls(); return had - b.level },
     surfaceAt: (x, z, y) => SURF.filter(s => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && Math.abs(s.y - y) < .05).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0] ?? SURF[0] }   // the nearest height: in the box (1 cm up), not on the floor

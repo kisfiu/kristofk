@@ -3,9 +3,8 @@
 // ?weather=clear|partly|cloudy|fog|rain|snow|storm and ?hour=22 force a sky. Fetch fails → clear sky by the clock.
 // Also owns the light: sun or moon through the roof (the one shadow light), sky light, lamps on when it is dark.
 import * as THREE from '../vendor/three.module.js'
-import { NOISE } from './kit.js'
+import { NOISE, clamp } from './kit.js'
 import { roofY } from './room.js'
-import { clamp } from './kit.js'
 
 const BUDAPEST = { lat: 47.4979, lon: 19.0402 }
 export const WEATHER_URL = `https://api.open-meteo.com/v1/forecast?latitude=${BUDAPEST.lat}&longitude=${BUDAPEST.lon}` +
@@ -66,7 +65,7 @@ export function makeSky(scene, room, params = new URLSearchParams(location.searc
   let w = { code: forced ? forced[0] : 0, cloud: forced ? forced[1] : 0, wind: 8, ...clockSun(doy), source: forced ? 'forced' : 'clock' }
   async function refresh() {
     if (forced) return
-    try { w = { ...w, ...(await fetchWeather()), source: 'open-meteo' } } catch (e) { if (w.source !== 'open-meteo') w = { ...w, code: 0, cloud: 0, ...clockSun(doy), source: 'clock (fetch failed)' } }   // keep the last good weather over a failed refresh
+    try { w = { ...w, ...(await fetchWeather()), source: 'open-meteo', at: Date.now() } } catch (e) { if (w.source !== 'open-meteo' || Date.now() - w.at > 6 * 3600e3) w = { ...w, code: 0, cloud: 0, ...clockSun(doy), source: 'clock (fetch failed)' } }   // keep the last good weather over a failed refresh, for up to 6 h (then its sunrise and sunset go stale)
   }
   refresh(); setInterval(refresh, 30 * 60e3)
 

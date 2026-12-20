@@ -136,5 +136,5 @@ export function match(text) {
   return { cmd, target, lang: best.lang }
 }
 
-export const isHelp = text => { const w = words(text); return w.length > 0 && w.length <= 3 && w.some(x => /^(help|commands?|segitseg\w*|parancs\w*|sugo)$/.test(x)) }
+export const isHelp = text => { const w = words(text); return w.length > 0 && w.length <= 2 && w.every(x => /^(help|commands?|segitseg\w*|parancs\w*|sugo)$/.test(x)) }   // only the help words themselves: 'what commands do you know' is chat
 export const HELP = ['Things you can ask the cat (EN / HU):', ...COMMANDS.map(c => c.say), 'It is a cat. It may not listen.']

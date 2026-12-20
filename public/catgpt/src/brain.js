@@ -4,6 +4,8 @@
 // jumps up onto furniture and down again, swats things off the table, chases a light dot, purrs when petted.
 import * as THREE from '../vendor/three.module.js'
 
+// how the tail is carried during each kind of plan; the rest are relaxed (level or a little low, the tip hooked up)
+const TAIL_OF = { come: 'greet', beg: 'greet', meow: 'greet', wake: 'greet', pet: 'greet', chase: 'hunt', bat: 'hunt', swat: 'hunt', towerplay: 'hunt', hiss: 'annoyed', leave: 'annoyed', ignore: 'annoyed' }
 export const NEEDS = ['energy', 'hunger', 'thirst', 'play', 'affection', 'curiosity', 'warmth']
 // needs per second; energy and warmth are 1 when full, the others 1 when urgent
 export function drift(n, dt, { day = false, dusk = false, cold = false, asleep = false, warm = false } = {}) {
@@ -72,7 +74,7 @@ const IN_PLACE = new Set(['sit', 'lie', 'sleep', 'quiet', 'groom', 'stretch', 'l
 // a standing cat's paws reach .17 ahead of its centre, .14 behind (the hocks) and .06 to each side: keep all four on what it stands on
 // (m more inside); a surface too small for the turned cat centres it. Asleep in the box its legs, stretched out to its left, stay in too
 export function keepOn(s, st, m = .01) {
-  const sn = Math.sin(st.yaw), cs = Math.cos(st.yaw), [a, b] = (st.pose === 'sleep' || Math.abs(st.p?.hipRoll) > .3) && s.rim ? [.28, -.06] : s.rim ? [.08, -.08] : [.06, -.06]
+  const sn = Math.sin(st.yaw), cs = Math.cos(st.yaw), [a, b] = [(s.rim ? .08 : .06) + (.28 - (s.rim ? .08 : .06)) * clamp(Math.abs(st.p?.hipRoll ?? 0) / 1.2, 0, 1), s.rim ? -.08 : -.06]   // asleep on its side its legs reach 28 cm to its left, while it rolls over and after (hipRoll)
   const fw = s.rim ? .21 : .17, bw = s.rim ? -.24 : -.14   // in the box all of the cat counts, not just its paws: 8 cm to each side, 21 ahead and 24 behind (a stretch or a groom reaches further than the box is long: it sits up there instead, see rest)
   let x0 = 0, x1 = 0, z0 = 0, z1 = 0
   for (const [f, l] of [[fw, a], [fw, b], [bw, a], [bw, b]]) {
@@ -89,6 +91,7 @@ const WINDOW = V(-1.75, 1.15, -.68)   // the big window over the window seat
 const RADIATOR = V(-1.47, .2, -.68)
 
 export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false, type = () => {} } = {}) {   // type(ch): a letter the cat typed on the keyboard (null: it is done)
+  cat.state.keepIn = p => { const y = p.y; room.pushOut(p, .08, true); p.y = y }
   const st = cat.state, steps = [], solid = room.surfaces.filter(s => s.name !== 'floor' && room.blocks.some(b => b.name === s.name))   // real furniture, full footprint (the other blocks are floor the camera can't see)
   let doing = 'start', look = null, kind = 'start', stepMood = {}, heard = { mood: {}, t: 0 }
   const needs = { energy: rnd(.5, .9), hunger: rnd(.1, .4), thirst: rnd(.1, .4), play: rnd(.2, .5), affection: rnd(.2, .5), curiosity: rnd(.3, .6), warmth: rnd(.6, .9) }
@@ -99,7 +102,8 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
   const here = () => room.surfaceAt(st.x, st.z, st.y)
   const raised = () => room.surfaces.filter(s => s.name !== 'floor')
   const free = (x, z) => inside(room.surfaces[0], x, z, .15) && !raised().some(s => inside(s, x, z, -.12)) && room.blocks.every(b => !inside(b, x, z, -.12))   // open floor, not under anything, not where the camera can't see
-  const farOn = (s, m, from) => { let best = null, far = -1; for (let i = 0; i < 12; i++) { const P = randomOn(s, m), d = Math.hypot(P.x - from.x, P.z - from.z) * (route(from, P).length === 1 ? 1 : .01); if (d > far) { best = P; far = d } } return best }   // zoomies: the farthest spot in a clear straight line
+  const farthest = (s, m, from, clear) => { let best = null, far = -1; for (let i = 0; i < 12; i++) { const P = randomOn(s, m), d = Math.hypot(P.x - from.x, P.z - from.z) * (!clear || route(from, P).length === 1 ? 1 : .01); if (d > far) { best = P; far = d } } return best }   // the farthest of 12 random spots from `from`; clear: in a clear straight line (zoomies)
+  const surf = n => room.surfaces.find(r => r.name === n)
   const randomOn = (s, m) => { for (let i = 0; i < 40; i++) { const x = rnd(s.x0 + m, s.x1 - m), z = rnd(s.z0 + m, s.z1 - m); if (s.name !== 'floor' || room.blocks.every(b => !inside(b, x, z, -.15))) return V(x, s.y, z) } return V(st.x, st.y, st.z) }
 
   // floor paths: the shortest way round every block on a 10 cm grid (furniture, and floor the camera can't see), then straightened
@@ -148,7 +152,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
   }
   const goVia = (P, cruise, pass = false, from = V(st.x, 0, st.z)) => route(from, P).map((w, i, all) => go(w, cruise, pass || i < all.length - 1))
   const dashes = (n, speed) => { const out = []; let at = V(st.x, 0, st.z)   // zoomies: each dash starts where the last one ends; too fast to turn round anything
-    for (let i = 0; i < n; i++) { const P = farOn(room.surfaces[0], .25, at); out.push(...goVia(P, speed(), i < n - 1, at)); at = P } return out }
+    for (let i = 0; i < n; i++) { const P = farthest(room.surfaces[0], .25, at, true); out.push(...goVia(P, speed(), i < n - 1, at)); at = P } return out }
   const rest = (pose, secs) => { let t = 0; return dt => { if (t === 0) { cat.walk(0); cat.set(['stretch', 'groom'].includes(pose) && here().rim ? 'sit' : pose) } t += dt; return t > secs } }
   const wait = secs => { let t = 0; return dt => (t += dt) > secs }
   const act = f => () => (f(), true)
@@ -290,7 +294,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
     doing = only !== 'water' && food.level > .05 ? 'eat' : 'drink'; kind = 'eat'
   }
   function hidePlan() {   // storm: crawl half under the bed, ears flat, wait it out; then back out
-    const B = room.surfaces.find(s => s.name === 'bed'), x = pick([[rnd(-1, -.7), 1], [rnd(.2, .65), 1]]), A = V(x, 0, B.z1 + .22), U = V(x, 0, B.z1 - .02)
+    const B = surf('bed'), x = pick([[rnd(-1, -.7), 1], [rnd(.2, .65), 1]]), A = V(x, 0, B.z1 + .22), U = V(x, 0, B.z1 - .02)
     const crouch = { hipY: -.06, neckLift: -.35, headPitch: -.2, ears: -1.2 }
     steps.push(...goVia(A, .3).map(s => moody(crouch, s)), moody(crouch, face(V(x, 0, B.z0))), moody(crouch, go(U, .1)),
       moody({ ears: -1.2, headPitch: -.25, neckLift: -.1 }, rest('loaf', rnd(40, 90))),
@@ -330,7 +334,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
       if (what !== 'window') tally(what)
       if (what === 'wander') { steps.push(...goVia(randomOn(s, .2), rnd(.2, .3)), rest('stand', rnd(.5, 2)), act(() => { needs.curiosity *= .7 })); doing = 'wander' }
       else if (what === 'rest') { steps.push(rest(pick([['sit', 3], ['loaf', 2], ['groom', 2], ['stretch', 1]]), rnd(2, 5))); doing = 'rest' }
-      else if (what === 'sleep') { if (needs.energy < .3 && Math.random() < .5 && jumpPlan(room.surfaces.find(r => r.name === 'bed'))) { kind = 'sleep'; doing = 'to bed'; return } steps.push(...snooze(rnd(20, 50))); doing = 'nap' }
+      else if (what === 'sleep') { if (needs.energy < .3 && Math.random() < .5 && jumpPlan(surf('bed'))) { kind = 'sleep'; doing = 'to bed'; return } steps.push(...snooze(rnd(20, 50))); doing = 'nap' }
       else if (what === 'sun') {
         const spot = sunSpot()
         if (!spot || (spot.s.name !== 'floor' && !jumpPlan(spot.s))) { kind = 'rest'; steps.push(rest('sit', 2)); doing = 'rest'; return }
@@ -350,11 +354,11 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
       else {
         const to = what === 'table' ? tb : pick(raised().map(r => [r, r.name === 'shelf' ? 2 : 1]))
         lookout = to.name === 'shelf'   // too high from the floor: via the bed
-        if (!jumpPlan(lookout ? room.surfaces.find(r => r.name === 'bed') : to)) { lookout = false; kind = 'rest'; steps.push(rest('sit', 1)); doing = 'rest' }
+        if (!jumpPlan(lookout ? surf('bed') : to)) { lookout = false; kind = 'rest'; steps.push(rest('sit', 1)); doing = 'rest' }
         else if (what === 'up') steps.push(act(() => { needs.curiosity *= .6 }))
       }
     } else {
-      if (lookout) { lookout = false; if (s.name === 'bed' && jumpPlan(room.surfaces.find(r => r.name === 'shelf'))) return }
+      if (lookout) { lookout = false; if (s.name === 'bed' && jumpPlan(surf('shelf'))) return }
       const onTable = s.name === 'table', tired = 1 - needs.energy
       const what = forced ?? pick([['swat', onTable && left ? 6 : 0], ['rest', 1.5], ['sleep', tired > .5 && s.name !== 'table' ? 3 * tired : 0], ['watch', s.name === 'window seat' ? (w.rain ? 4 : 1) : 0],
         ['down', 2 + (w.storm ? 6 : 0) + needs.hunger * 4], ['table', s.name === 'chair' ? 1.5 : 0], ['hop', 1]])
@@ -381,7 +385,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
     stepMood = pet.t > pet.limit * .7 ? { ears: -.7 } : { lid: blink ? .7 : 0, headPitch: .15, ears: .15 }
     look = YOU
     if (pet.t > pet.limit) {   // enough: ears back, off it goes
-      steps.push(rest('stand', .5), ...(here().name === 'floor' ? goVia(farOn(room.surfaces[0], .3, V(st.x, 0, st.z)), .3) : []), rest('groom', rnd(3, 5)))
+      steps.push(rest('stand', .5), ...(here().name === 'floor' ? goVia(farthest(room.surfaces[0], .3, V(st.x, 0, st.z), true), .3) : []), rest('groom', rnd(3, 5)))
       pet = { on: false, t: 0, idle: 0, limit: 0 }; doing = 'had enough petting'; kind = 'leave'; return true
     }
     return pet.idle > 3
@@ -429,7 +433,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
     steps.push(() => {
       const s = here()
       if (s === T) { steps.push(act(() => { doing = label }), ...then()); return true }
-      const mid = VIA[T.name] && room.surfaces.find(r => r.name === VIA[T.name]), via = mid && s !== T && s !== mid && s.y < T.y - (T.name === 'shelf' ? .5 : .25) ? mid : T   // the shelf via the bed, the tower via its step, the keyboard via the desk
+      const mid = VIA[T.name] && surf(VIA[T.name]), via = mid && s !== T && s !== mid && s.y < T.y - (T.name === 'shelf' ? .5 : .25) ? mid : T   // the shelf via the bed, the tower via its step, the keyboard via the desk
       const ok = tries < 3 && (s.name === 'floor' ? jumpPlan(via) : (via.y > s.y && jumpPlan(via)) || jumpDownPlan())
       if (ok) reach(T, then, label, tries + 1)
       else { steps.push(act(() => { look = YOU; cat.meow(1) }), rest('sit', 2)); doing = "can't get to the " + T.name }
@@ -437,12 +441,10 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
     })
   }
   const onFloor = then => { if (here().name !== 'floor') jumpDownPlan(); steps.push(() => (steps.push(...then()), true)) }   // down first if up somewhere, then the steps
-  const farFromYou = () => { let best = null, far = -1; for (let i = 0; i < 12; i++) { const P = randomOn(room.surfaces[0], .3), d = Math.hypot(P.x - YOU.x, P.z - YOU.z); if (d > far) { best = P; far = d } } return best }
   const ahead = (d, h) => () => [V(st.x + Math.sin(st.yaw) * d, st.y + h, st.z + Math.cos(st.yaw) * d), V(Math.sin(st.yaw), 0, Math.cos(st.yaw))]   // a point in front of the cat
   const nearest = () => room.things.filter(t => t.pos.y > .1).sort((a, b) => Math.hypot(a.pos.x - st.x, a.pos.z - st.z) - Math.hypot(b.pos.x - st.x, b.pos.z - st.z))[0] ?? room.things.find(t => t.name === 'mug')
   const strike = (aim, side) => [act(() => cat.swat(...aim(), side)), () => !cat.busy(), wait(.3)]   // aim() → [point, direction], read when the paw goes
   // ---- the places and things it plays with ----
-  const surf = n => room.surfaces.find(r => r.name === n)
   const lazy = f => { let s; return dt => (s ??= f())(dt) }   // a step made when it first runs (what it aims at has moved by then)
   const onSurf = X => room.surfaces.find(r => inside(r, X.pos.x, X.pos.z) && Math.abs(X.pos.y - X.h / 2 - r.y) < .04)   // what a thing lies on, wherever it fell
   // go to a thing wherever it lies (floor, desk, bed, shelf, in the box) and paw it; n more swats after the first
@@ -490,7 +492,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
     if (st.pose === 'sleep' && !['sleep', 'ignore', 'wake'].includes(a)) steps.push(rest('loaf', .8), act(() => cat.yawn()), rest('stretch', 1.5))   // a command wakes it first
     if (a === 'purr') { startPet(); pet.t = 0; pet.on = false; pet.idle = -4 }
     else if (a === 'ignore') { steps.push(face(V(st.x * 2 - YOU.x, 0, st.z * 2 - YOU.z)), rest('groom', rnd(4, 7))); doing = 'ignore you'; kind = 'ignore' }
-    else if (a === 'hiss') { steps.push(face(YOU), moody({ ears: -1.3, jaw: .45, neckLift: -.2, hipY: -.03 }, rest('stand', 1.4)), rest('stand', .4), ...(here().name === 'floor' && !calm ? goVia(farOn(room.surfaces[0], .3, V(st.x, 0, st.z)), .35) : [])); doing = 'hiss'; kind = 'hiss' }
+    else if (a === 'hiss') { steps.push(face(YOU), moody({ ears: -1.3, jaw: .45, neckLift: -.2, hipY: -.03 }, rest('stand', 1.4)), rest('stand', .4), ...(here().name === 'floor' && !calm ? goVia(farthest(room.surfaces[0], .3, V(st.x, 0, st.z), true), .35) : [])); doing = 'hiss'; kind = 'hiss' }
     else if (calm && !IN_PLACE.has(a)) { steps.push(act(() => { look = YOU; cat.meow(2) }), rest('sit', 4)); doing = 'meow at you'; kind = 'meow' }
     else if (a === 'wake') { steps.push(...(st.pose === 'sleep' ? [rest('loaf', 1), act(() => cat.yawn()), rest('stretch', 2)] : []), act(() => { look = YOU }), rest('sit', 3)); doing = 'wake up'; kind = 'wake' }
     else if (a === 'keyboard') { reach(surf('keyboard'), typeSteps, 'on the keyboard'); doing = 'go and type'; kind = 'type' }
@@ -502,7 +504,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
     else if (a === 'food') { room.fill('food'); if (here().name !== 'floor') jumpDownPlan(); steps.push(act(() => eatPlan())); doing = 'go and eat'; kind = 'eat' }
     else if (a === 'drink') { room.fill('water'); if (here().name !== 'floor') jumpDownPlan(); steps.push(act(() => eatPlan('water'))); doing = 'go and drink'; kind = 'eat' }
     else if (a.startsWith('push')) {
-      const X = room.things.find(t => t.name === target || a.includes(t.name)) ?? (target === undefined && a === 'push' ? nearest() : room.things.find(t => t.name === 'mug'))
+      const named = room.things.filter(t => t.name === target || a.includes(t.name)), X = named[Math.floor(Math.random() * named.length)] ?? (target === undefined && a === 'push' ? nearest() : room.things.find(t => t.name === 'mug'))   // several of a name (the answer notes): any of them
       toThing(X, 0); doing = 'push the ' + X.name; kind = 'swat'
     }
     else if (a === 'play') { if (here().name !== 'floor') jumpDownPlan(); steps.push(() => { steps.push(...dashes(2, () => rnd(.6, .8)), rest('sit', 1)); doing = 'zoomies'; kind = 'zoomies'; return true }); doing = 'go and play'; kind = 'zoomies' }
@@ -511,7 +513,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
       const T = surf(target) ?? tb, onIt = () => T.name === 'window seat' ? windowSteps() : T.name === 'shelf' ? shelfSteps() : T.name === 'cat tree' ? towerSteps() : [face(T.name === 'box' ? V(st.x + (Math.sin(st.yaw) < 0 ? -1 : 1), 0, st.z) : YOU), act(() => { look = YOU }), rest(T.name === 'bed' ? 'loaf' : 'sit', rnd(8, 14))]   // in the box side-on, as it came in: it is longer than deep; the head turns to you
       reach(T, onIt, 'on the ' + T.name); doing = 'go to the ' + T.name; kind = 'goto'
     }
-    else if (a === 'away') { onFloor(() => { const P = farFromYou(); return [...goVia(P, .35), face(V(2 * P.x - YOU.x, 0, 2 * P.z - YOU.z)), rest('sit', rnd(3, 5)), rest('groom', rnd(3, 5))] }); doing = 'go away'; kind = 'away' }
+    else if (a === 'away') { onFloor(() => { const P = farthest(room.surfaces[0], .3, YOU); return [...goVia(P, .35), face(V(2 * P.x - YOU.x, 0, 2 * P.z - YOU.z)), rest('sit', rnd(3, 5)), rest('groom', rnd(3, 5))] }); doing = 'go away'; kind = 'away' }
     else if (a === 'sit') { steps.push(face(YOU), act(() => { look = YOU }), rest('sit', rnd(10, 16))); doing = 'sit'; kind = 'rest' }
     else if (a === 'lie') { steps.push(face(YOU), act(() => { look = YOU }), rest('loaf', rnd(12, 20))); doing = 'lie down'; kind = 'rest' }
     else if (a === 'down') { if (here().name === 'floor') steps.push(act(() => cat.meow(1)), rest('sit', 2)); else if (!jumpDownPlan()) steps.push(rest('sit', 2)); doing = 'get down'; kind = 'down' }
@@ -542,14 +544,16 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
     if (what === 'down') jumpDownPlan()
   }
   // the walls, and what hangs on them, are solid for head and body (not the paws: a swat reaches out): the deepest push moves the whole cat back, the paws follow
+  const was = []   // each contact's offset from the cat a frame ago: the contacts are last frame's, so a turning head is pushed for where it will be a frame on (#18)
   function keepOffWalls(x0, z0) {   // (x0, z0): where the cat was when its contacts were measured: the plan may have moved it since
+    const cs = cat.contacts(), off = cs.map(c => [c.p.x - x0, c.p.z - z0]), last = was.splice(0, Infinity, ...off)
     if (st.jump && st.jump.stage === 'air') return
     let dx = 0, dz = 0
     const fx = Math.sin(st.yaw), fz = Math.cos(st.yaw)
-    for (const c of cat.contacts()) if (c.r > .04 || (!c.tail && (c.p.x - st.x) * fx + (c.p.z - st.z) * fz < -.1)) {   // head and body, and the hind legs (not the front paws: a swat reaches out)
-      const px = c.p.x + st.x - x0, pz = c.p.z + st.z - z0, q = wallPush.set(px, c.p.y, pz)
+    cs.forEach((c, i) => { if (c.r > .04 || (!c.tail && (c.p.x - st.x) * fx + (c.p.z - st.z) * fz < -.1)) {   // head and body, and the hind legs (not the front paws: a swat reaches out)
+      const [ox, oz] = off[i], [wx, wz] = last[i] ?? off[i], px = st.x + 2 * ox - wx, pz = st.z + 2 * oz - wz, q = wallPush.set(px, c.p.y, pz)
       if (room.pushOut(q, c.r, true) && Math.abs(q.x - px) + Math.abs(q.z - pz) > Math.abs(dx) + Math.abs(dz)) { dx = q.x - px; dz = q.z - pz }
-    }
+    } })
     const k = Math.min(1, .1 / (Math.hypot(dx, dz) + 1e-6)); st.x += dx * k; st.z += dz * k; if (st.jump?.from) { st.jump.from.x += dx * k; st.jump.from.z += dz * k }   // at most 10 cm a frame; it wins over keepOn (a shelf is shorter than a cat facing its wall)
   }
   return {
@@ -574,6 +578,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
         if (dx > 0 && dz > 0) { if (dx < dz) st.x += x - b.x0 < b.x1 - x ? -dx : dx; else st.z += z - b.z0 < b.z1 - z ? -dz : dz }
       }
       cat.lookAt(dot && calm ? dot : look)
+      cat.tail(w.storm && kind !== 'pet' || kind === 'hide' ? 'scared' : kind === 'pet' && pet.limit && pet.t > pet.limit * .7 ? 'annoyed' : TAIL_OF[kind] ?? 'relaxed')   // the tail shows the mood (moves.js TAILS); petted too long, it starts to swish
       cat.mood({ ...(w.storm && kind !== 'pet' ? { ears: -1.1 } : {}), ...(heard.t > 0 ? heard.mood : {}), ...stepMood })   // storms flatten the ears
     },
     doing: () => doing,
@@ -581,7 +586,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
     ends: () => ends,
     kind: () => kind,
     needs,
-    pet(on) { if (on && !st.jump) { if (kind !== 'pet') startPet(); pet.on = true; pet.t += 1 } else pet.on = false },   // a click is a stroke; holding keeps stroking
+    pet(on) { if (on && !st.jump) { if (kind !== 'pet') startPet(); pet.on = true; pet.t += Math.min(1, clock - (pet.at ?? -9)); pet.at = clock } else pet.on = false },   // a click is a stroke worth up to 1 s (fast clicking counts like holding); holding keeps stroking
     dot: setDot,
     hear,
     hungry: () => needs.hunger > .6,

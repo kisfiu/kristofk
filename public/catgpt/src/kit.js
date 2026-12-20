@@ -3,6 +3,8 @@ export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = t => t * t * (3 - 2 * t)
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt))   // frame-rate independent easing
+// frame-rate watch: feed it each frame's real seconds; true when 3 s of frames averaged under `fps` (the first 1.5 s, shader compiling, don't count)
+export const slowFrames = (fps = 40) => { let t = -1.5, n = 0; return raw => { t += raw; if (t > 0) n++; if (t <= 3) return false; const slow = n / t < fps; t = n = 0; return slow } }
 
 export function rng(s) {   // seeded, so the same seed gives the same cat and the same answers in tests
   return () => {
