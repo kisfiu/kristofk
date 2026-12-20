@@ -45,7 +45,7 @@ const span = (pts, d) => { let lo = Infinity, hi = -Infinity; for (const p of pt
 // rect() fills the rectangle it is given (the callers' scratch ones); apart() returns a scratch vector: use it before the next call
 const newRect = () => ({ q: [V(), V(), V(), V()], y0: 0, y1: 0, x0: 0, x1: 0, z0: 0, z1: 0 })
 const RECT_A = newRect(), RECT_B = newRect(), AXES = [V(), V(), V(), V()], PUSH = V(), TB = new THREE.Box3(), BP = V()
-const NO_CONTACTS = [], DIFF = V(), UP = V(), WANT = V(), TILT = V(), RV = V(), Q = new THREE.Quaternion(), E = new THREE.Euler()   // scratch for the per-frame physics
+const SLEEP = 15, NO_CONTACTS = [], DIFF = V(), UP = V(), WANT = V(), TILT = V(), RV = V(), Q = new THREE.Quaternion(), E = new THREE.Euler()   // scratch for the per-frame physics
 const rect = (b, r) => { r.q[0].set(b.min.x, 0, b.min.z); r.q[1].set(b.max.x, 0, b.min.z); r.q[2].set(b.max.x, 0, b.max.z); r.q[3].set(b.min.x, 0, b.max.z)
   r.y0 = b.min.y; r.y1 = b.max.y; r.x0 = b.min.x; r.x1 = b.max.x; r.z0 = b.min.z; r.z1 = b.max.z; return r }
 function apart(b, s) {
@@ -506,6 +506,7 @@ export function makeRoom(scene) {
     let y = 0
     for (const s of SUPPORT) if (t.pos.x > s.x0 && t.pos.x < s.x1 && t.pos.z > s.z0 && t.pos.z < s.z1 && s.y <= t.pos.y - t.lo + .02) y = Math.max(y, s.y)
     const p = pillowUnder(t); if (p <= t.pos.y - t.lo + .02) y = Math.max(y, p)
+    t.onPillow = p > 0 && y === p
     for (const u of things) { const b = u.box; if (u.paper && b && u !== t && t.pos.x > b.min.x && t.pos.x < b.max.x && t.pos.z > b.min.z && t.pos.z < b.max.z && b.min.y < t.box.min.y - .001 && b.max.y <= t.box.min.y + .02) y = Math.max(y, b.max.y) }   // a note lying lower under it
     return y
   }
@@ -515,7 +516,7 @@ export function makeRoom(scene) {
   const pillowAt = (x, z) => { const y = PIL.top.y - (PIL.n.x * (x - PIL.top.x) + PIL.n.z * (z - PIL.top.z)) / PIL.n.y; PL.set(x, y, z).sub(PIL.top).applyQuaternion(PIL.inv); return Math.abs(PL.x) < .25 && Math.abs(PL.z) < .35 ? y : -1 }
   const pillowUnder = t => { if (pillowAt(t.pos.x, t.pos.z) < 0) return -1; const b = t.box, x = t.pos.x, z = t.pos.z, hx = (b.max.x - b.min.x) / 4, hz = (b.max.z - b.min.z) / 4; return Math.max(pillowAt(x - hx, z - hz), pillowAt(x + hx, z - hz), pillowAt(x - hx, z + hz), pillowAt(x + hx, z + hz)) }
   const prev = [], CV = []   // last contact positions and their speeds, reused every frame
-  const out = (t, m) => { t.pos.add(m); t.mesh.position.copy(t.pos); t.box.translate(m); const n = DIFF.copy(m).normalize(), v = t.vel.dot(n); if (v < 0) t.vel.addScaledVector(n, -v) }   // (DIFF: scratch)
+  const out = (t, m) => { if (m.lengthSq() > 1e-8) t.sleep = 0; t.pos.add(m); t.mesh.position.copy(t.pos); t.box.translate(m); const n = DIFF.copy(m).normalize(), v = t.vel.dot(n); if (v < 0) t.vel.addScaledVector(n, -v) }   // (DIFF: scratch)
   function update(dt, contacts = NO_CONTACTS) {
     dt = Math.min(dt, .05)
     for (let i = 0; i < contacts.length; i++) {
@@ -523,7 +524,11 @@ export function makeRoom(scene) {
       if (prev[i] && dt > 0) CV[i].copy(c.p).sub(prev[i]).divideScalar(dt); else CV[i].set(0, 0, 0)
       prev[i] ??= V(); prev[i].copy(c.p)
     }
+    // a thing lying still for a while sleeps: no physics until a paw, the tail or a moving thing comes near (100 notes on the desk cost 3x a frame awake)
+    const near = t => { for (const c of contacts) if (t.pos.distanceToSquared(c.p) < (t.r + c.r + t.h + .08) ** 2) return true; return false }
+    for (const t of things) if (t.sleep > SLEEP && near(t)) t.sleep = 0
     for (const t of things) {
+      if (t.sleep > SLEEP) continue
       t.lo = t.mesh.position.y - bounds(t).min.y   // centre to lowest point, as it lies now (tipped over too)
       const ground = support(t), air = t.pos.y - t.lo > ground + .002
       if (air) { t.vel.y -= 9.8 * dt; t.down = false } else {
@@ -533,6 +538,7 @@ export function makeRoom(scene) {
         } else t.vel.y = 0
         t.pos.y = ground + t.lo
         const k = t.roll ? 1.2 : 6; t.vel.x *= Math.exp(-k * dt); t.vel.z *= Math.exp(-k * dt)
+        if (t.roll && t.onPillow) { const g = 9.8 * 5 / 7 * PIL.n.y; t.vel.x += g * PIL.n.x * dt; t.vel.z += g * PIL.n.z * dt }   // a ball on the tilted pillow rolls downhill (5/7: rolling, not sliding)
         t.spin.multiplyScalar(Math.exp(-8 * dt))
       }
       for (let i = 0; i < contacts.length; i++) {
@@ -558,20 +564,22 @@ export function makeRoom(scene) {
       t.mesh.quaternion.copy(t.q)
       if (!air) { t.lo = t.mesh.position.y - bounds(t).min.y; t.pos.y = ground + t.lo }   // lying down turns it: rest on its new lowest point now, not next frame
       t.mesh.position.copy(t.pos)
+      t.sleep = !air && t.vel.lengthSq() < 1e-6 && t.spin.lengthSq() < 1e-4 ? (t.sleep ?? 0) + 1 : 0
     }
+    for (const t of things) if (t.sleep === 0) for (const u of things) if (u.sleep > SLEEP && u.box && t.box.min.x < u.box.max.x + .02 && t.box.max.x > u.box.min.x - .02 && t.box.min.z < u.box.max.z + .02 && t.box.max.z > u.box.min.z - .02 && t.box.min.y < u.box.max.y + .02 && t.box.max.y > u.box.min.y - .02) u.sleep = 0   // a moving thing wakes what it touches (the note under a pile, the one it lands on); one still counting to SLEEP wakes nothing
     // things don't go into the fixed pieces or into each other: the shortest way out of the footprints, then no speed into it
     // and not into the cat's tail; a few passes, since out of one piece can be into the next
-    for (const t of things) bounds(t)
+    for (const t of things) if (!(t.sleep > SLEEP)) bounds(t)
     for (let pass = 0, moved = true; moved && pass < 3; pass++) {
       moved = false
       for (let i = 0; i < things.length; i++) {
-        const t = things[i]
-        for (const s of solid) { if (s.soft && t.box.min.y >= pillowUnder(t) - .005 && pillowUnder(t) > 0) continue; const m = apart(t.box, s); if (m) { out(t, m); moved = true } }   // on the pillow: not pushed off its side
+        const t = things[i], st = t.sleep > SLEEP
+        if (!st) for (const s of solid) { if (s.soft && t.box.min.y >= pillowUnder(t) - .005 && pillowUnder(t) > 0) continue; const m = apart(t.box, s); if (m) { out(t, m); moved = true } }   // on the pillow: not pushed off its side
         for (const c of contacts) if (c.tail) {
           TB.min.set(c.p.x - c.r, c.p.y - c.r, c.p.z - c.r); TB.max.set(c.p.x + c.r, c.p.y + c.r, c.p.z + c.r)
           const m = apart(t.box, rect(TB, RECT_B)); if (m) { out(t, m); moved = true }
         }
-        for (let j = i + 1; j < things.length; j++) { const u = things[j]; if (t.paper && u.paper) continue; const m = apart(t.box, rect(u.box, RECT_B)); if (m) { m.multiplyScalar(.5); out(t, m); out(u, m.negate()); moved = true } }
+        for (let j = i + 1; j < things.length; j++) { const u = things[j]; if (t.paper && u.paper || st && u.sleep > SLEEP) continue; const m = apart(t.box, rect(u.box, RECT_B)); if (m) { m.multiplyScalar(.5); out(t, m); out(u, m.negate()); moved = true } }
       }
     }
     // the dangling toy: a damped pendulum; a paw (or the head) passing through the pom gives it a push
@@ -585,7 +593,7 @@ export function makeRoom(scene) {
     const ft = performance.now() / 1000
     for (let i = 0; i < fishes.length; i++) { const f = fishes[i], a = ft * (.5 + i * .17) + i * 2; f.position.set(fx + Math.sin(a) * fw * .32, .66 + i * .06 + Math.sin(ft * .7 + i) * .02, fz + Math.cos(a) * fd * .3); f.rotation.y = a + Math.PI / 2 }
   }
-  function reset() { for (const t of things) { t.pos.copy(t.home); t.vel.set(0, 0, 0); t.spin.set(0, 0, 0); t.q.identity(); t.fallen = false; t.h = t.h0 } update(0) }
+  function reset() { for (const t of things) { t.sleep = 0; t.pos.copy(t.home); t.vel.set(0, 0, 0); t.spin.set(0, 0, 0); t.q.identity(); t.fallen = false; t.h = t.h0 } update(0) }
   // every fixed piece as a footprint (a rectangle turned about y) and a height range
   const solid = [], mine = new Set(things.map(t => t.mesh))
   g.updateMatrixWorld(true)

@@ -559,6 +559,7 @@ export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false
   return {
     update(dt) {
       const w = weather(), x0 = st.x, z0 = st.z; clock += dt
+      st.lead = !st.jump && here().name === 'floor'
       drift(needs, dt, { ...w, asleep: st.pose === 'sleep', warm: warmSpot })
       heard.t -= dt
       if (later && !st.jump) { const h = later; later = null; hear(h) }   // words heard mid-leap

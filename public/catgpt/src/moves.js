@@ -287,6 +287,7 @@ export function makeCat(rig, { height = .3 } = {}) {
       st.want.headYaw += clamp(Math.atan2(L.x, L.z), -1.1, 1.1) * awake
       st.want.headPitch += clamp(Math.atan2(L.y, Math.hypot(L.x, L.z)), -.5, .6) * awake
     } else { st.want.headYaw += st.sacc[0] * awake; st.want.headPitch += st.sacc[1] * awake }
+    if (st.speed && !st.look && st.lead) st.want.headYaw += clamp(st.turn * .4, -.6, .6) * awake   // the head leads a turn: it looks where the body is about to go (st.turn is the wish, st.tv the body's turning, which lags); st.lead: the brain allows it (on the floor only: on the shelves the head would swing into the wall)
     const g = st.gw
     if (g > .3) {   // walking: tail as the mood carries it, head lower; running: head forward, tail streaming back
       const run = G.trot * .5 + G.gallop
