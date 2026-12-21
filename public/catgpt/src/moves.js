@@ -12,6 +12,7 @@ function spring(vel, key, x, target, w, dt) {
   return (f * x + dt * v + dt * hoo * target) * det
 }
 const E = (x = 0, y = 0, z = 0, o = 'XYZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o))
+const ease = u => u * u * u * (u * (u * 6 - 15) + 10)   // starts and stops without a kick (no sudden acceleration either, unlike smooth)
 const SIDES = [['L', 1], ['R', -1]]   // after turning the model to face +z its l_ bones sit at +x
 const TAIL = ['tail_1', 'tail_2', 'tail_3', 'tail_4', 'tail_5', 'tail_6'], TAIL_R = .015   // the tail's radius, about
 const SPINE = ['spine_2', 'spine_3', 'spine_4']
@@ -129,7 +130,7 @@ export function makeCat(rig, { height = .3 } = {}) {
     return { toe: m(src[0]), joint: m(src[1]), frame: pose.frame ?? 'root' }
   }
   const toRoot = (l, v, frame) => frame === 'girdle' ? root.worldToLocal(wp(B[l.girdle]).add(v.clone().applyQuaternion(D[l.girdle]).applyQuaternion(root.getWorldQuaternion(qr)))) : v.clone()
-  for (const l of legs) { st.legs[l.k] = legTarget(l, POSES.stand); st.feet[l.k] = { cur: V(), from: V(), swing: false, init: false, s: 0, ph: GAITS.walk.off[l.k] } }
+  for (const l of legs) { st.legs[l.k] = legTarget(l, POSES.stand); st.feet[l.k] = { cur: V(), from: V(), land: V(), swing: false, init: false, s: 0, ph: GAITS.walk.off[l.k] } }
 
   // tail chain: rest direction of each segment (cat space), lengths, and points with their last positions (verlet)
   const tailRest = TAIL.map((n, i) => (n === 'tail_6' ? rest.tail_5.dir : rest[n].dir).clone())
@@ -197,6 +198,31 @@ export function makeCat(rig, { height = .3 } = {}) {
     st.reach[l.k] = +wp(end).distanceTo(jointW).toFixed(4)
   }
 
+  // One paw's step, walking or shuffling in place: up, across and down on its own clock (s 0 to 1), so a change of pace never makes it skip.
+  // Afterwards it stays planted in the world until the next one. s: how far into the step it starts (a stride's lift-off falls between two frames)
+  function lift(f, s = 0) { f.from.copy(f.cur); f.fresh = f.swing = true; f.s = s }
+  function swing(f, land, dt, dur, up, run = 0, T = 1) {   // run 0 to 1: quick steps have no time to wait
+    if (f.fresh) { f.land.copy(land); f.fresh = false } else f.land.lerp(land, 1 - Math.exp(-(14 + 60 * run) * dt))
+    const s = f.s + dt / dur; f.s = Math.min(1, s)
+    f.cur.lerpVectors(f.from, f.land, THREE.MathUtils.lerp(ease(clamp((f.s - .06) / .88)), smooth(f.s), run))   // off the floor before it moves forward, down after
+    f.cur.y += up * THREE.MathUtils.lerp(ease(clamp(f.s / .5)) * ease(clamp((1 - f.s) / .5)), smooth(clamp(f.s / .28)) * smooth(clamp((1 - f.s) / .38)), run)
+    if (s >= 1) { f.swing = false; f.s = 0; f.ph = (s - 1) * dur / T }   // the part of the frame after landing counts too: at a trot a frame is a sixth of a stride
+  }
+  const swinging = l => st.feet[l.k[0] + (l.k[1] === 'L' ? 'R' : 'L')].swing   // its partner is in the air
+  function plant(l) {   // from wherever the leg is now (after a leap, a swat or a roll)
+    const f = st.feet[l.k]
+    if (f.init) return f
+    f.cur.copy(root.localToWorld(st.legs[l.k].toe.clone())); f.init = true; f.swing = false; f.s = 0
+    f.ph = ((st.phase + st.G.off[l.k]) % 1 + 1) % 1
+    return f
+  }
+  function shuffle(l, home, dt) {   // not walking: a paw that isn't where the pose wants it takes a small step there, left and right in turn, instead of sliding. At a bowl the front paws stay put and the body leans in over them
+    const f = plant(l), d = Math.hypot(f.cur.x - home.x, f.cur.z - home.z)
+    const free = !swinging(l) && (st.pose !== 'stand' || st.up > .5)   // getting up, the body rises first
+    if (!f.swing && d > (st.pose === 'eat' ? l.front ? .14 : .05 : st.pose === 'stand' ? .03 : .01) && free) { lift(f); f.dur = .3 + d; f.up = Math.min(.022, .006 + d * .2) }
+    if (f.swing) swing(f, home, dt, f.dur ?? .35, f.up ?? .015)
+    else f.cur.y += (home.y - f.cur.y) * (1 - Math.exp(-10 * dt))
+  }
   function gait(dt) {
     // stride time from real cats: Tc = 0.55 s / v^0.6 (Halbertsma 1983); a paw swings in a near-constant 0.1 Tc + 0.16 s, only the stance stretches
     // turning moves the paws too (17–19 cm from the body's centre), so a cat turning on the spot keeps stepping
@@ -205,33 +231,30 @@ export function makeCat(rig, { height = .3 } = {}) {
     st.T = T
     st.phase = (st.phase + dt / T) % 1
     const vel = V(Math.sin(st.yaw), 0, Math.cos(st.yaw)).multiplyScalar(v), c = V(st.x, 0, st.z)
-    const swinging = k => legs.some(o => o.k !== k && o.front === legs.find(l => l.k === k).front && st.feet[o.k].swing)
     const ax = V(Math.cos(st.yaw), 0, -Math.sin(st.yaw)), side = P => (P.x - c.x) * ax.x + (P.z - c.z) * ax.z   // the cat's left, and how far to its left a point is
     for (const l of legs) {
-      const f = st.feet[l.k]
-      f.ph += dt / T
-      const d = ((st.phase + G.off[l.k] - f.ph) % 1 + 1.5) % 1 - .5; f.ph += d * Math.min(1, dt * 2.5)   // each foot drifts into the gait's beat
-      const lp = (f.ph % 1 + 1) % 1
+      const f = plant(l)
       const h0 = legTarget(l, POSES.stand).toe; h0.x *= l.front ? G.trackF : G.trackH   // narrow track
       const hy = h0.y, home = root.localToWorld(h0); home.y = st.y + hy   // localToWorld changes h0 in place
-      if (!f.init) { f.cur.copy(root.localToWorld(st.legs[l.k].toe.clone())); f.cur.y = home.y; f.init = true; f.swing = false }   // plant on the floor, even if the paw was still up from a leap or a swat (or in mid-swing: its swing started far away, the leg would reach back to there)
       // each paw keeps to its own side: of the body's midline, and of its partner (left of the right one) by at least .65 of their walking spread: legs never cross or pass through each other
-      const sd = l.k[1] === 'L' ? 1 : -1, mate = st.feet[l.k[0] + (sd > 0 ? 'R' : 'L')], gap = 1.3 * Math.abs(side(home))
+      const sd = l.k[1] === 'L' ? 1 : -1, mate = st.feet[l.k[0] + (sd > 0 ? 'R' : 'L')], gap = (1.3 + .3 * G.trot) * Math.abs(side(home))
       const short = P => Math.max(gap * .2 - sd * side(P), mate.init ? gap - sd * (side(P) - side(mate.cur)) : 0)   // and on its own side of the body's midline
-      // the body has pulled far away from a planted paw (a tight turn; more than half a stride, since paws land that far ahead): step now instead of dragging it, unless its partner is in the air
-      if (lp < G.duty && (Math.hypot(f.cur.x - home.x, f.cur.z - home.z) > .07 + .6 * v * T || short(f.cur) > 0) && !swinging(l.k)) { f.ph += G.duty - lp + 1e-3; f.swing = false; continue }   // the new step starts from where the paw is, not where the last one did
-      if (lp >= G.duty) {
-        const s = (lp - G.duty) / (1 - G.duty)
-        if (!f.swing) { f.from.copy(f.cur); f.swing = true }
+      if (!f.swing) {
+        const d = ((st.phase + G.off[l.k] - f.ph) % 1 + 1.5) % 1 - .5; f.ph += Math.max(0, dt / T + d * Math.min(1, dt * 2.5))   // each planted foot drifts into the gait's beat (never backwards: that made it step twice)
+        // the body has pulled far away from a planted paw (a tight turn; more than half a stride, since paws land that far ahead), or the leg can't stretch to it any more: step now instead of dragging it, unless its partner is in the air (at a trot: nearly down will do)
+        if (f.ph >= G.duty) lift(f, (Math.min(f.ph - G.duty, dt / T) - dt / T) / (1 - G.duty))   // swing() below adds this whole frame: only the part after lift-off counts
+        else if ((Math.hypot(f.cur.x - home.x, f.cur.z - home.z) > .07 + .6 * v * T || short(f.cur) > 0 || st.reach[l.k] > .006) && (!swinging(l) || v > .4 && mate.s > .7)) lift(f)
+      }
+      if (f.swing) {
         // land where the paw's home will be half a stance from now: carried forward by the speed and round by the turn
-        const lead = T * (1 - G.duty) * (1 - s) + T * G.duty * .5
+        const dur = T * (1 - G.duty), lead = Math.max(0, dur * (1 - f.s) - dt) + T * G.duty * .5
         const turnAhead = st.tv * Math.min(lead, .22)   // only a little of the turn: a paw can't reach far round the body
         const land = home.sub(c).applyAxisAngle(V(0, 1, 0), turnAhead).add(c).addScaledVector(vel.clone().applyAxisAngle(V(0, 1, 0), turnAhead / 2), lead * (l.front ? 1 + .9 * G.trot : 1))   // a trot's front paws land further ahead: the body has moved on by the time they take weight, and a short step left the leg stretched out behind (turning, 3.3 cm short, now 2.2)
         st.keepIn?.(land)   // a step never lands in a wall (the brain sets keepIn): a cat facing its wall on the shelf reached through it
-        f.cur.lerpVectors(f.from, land, s * s * (3 - 2 * s))   // eased at both ends, steady through the middle
-        const out = short(f.cur); if (out > 0) f.cur.addScaledVector(ax, sd * out)   // round the planted partner, not through it
-        f.cur.y = land.y + (l.front ? G.liftF : G.liftH) * smooth(clamp(s / .28)) * smooth(clamp((1 - s) / .38)); f.s = s   // up quickly, held level through the swing, lowered onto the floor
-      } else { f.swing = false; f.s = 0 }
+        const s0 = f.s
+        swing(f, land, dt, dur, l.front ? G.liftF : G.liftH, G.trot + G.gallop, T)
+        const out = short(f.cur); if (out > 0) f.cur.addScaledVector(ax, sd * out * (f.swing ? ease(clamp(s0 / .4)) : 1))   // round the planted partner, not through it, starting gently
+      } else f.cur.y += (home.y - f.cur.y) * (1 - Math.exp(-10 * dt))
     }
   }
 
@@ -271,10 +294,13 @@ export function makeCat(rig, { height = .3 } = {}) {
         pose = { ...(u < .45 ? AIR_UP : AIR_DOWN), p: {} }
       } else Object.assign(jw, { hipY: -.06 * (1 - smooth(clamp(J.t / .45))), chest: -.1 * (1 - J.t / .45) })
     }
-    st.v = Math.max(0, sp('v', st.v, st.speed, st.speed < st.v ? 7 : 4)); st.tv = sp('tv', st.tv, st.turn, 6)   // speed and turning build up and die down; cats brake harder than they speed up
+    // it gets up first, then walks: legs still folded under a low body can't step (the knees whip round as a paw passes the hip)
+    const tall = Math.min(...legs.map(l => (l.b[0].getWorldPosition(V()).y - root.position.y) / rest[l.chain[0]].pos.y)), up = st.up = J ? 1 : smooth(clamp((tall - .55) / .15))
+    st.v = Math.max(0, sp('v', st.v, st.speed * up, st.speed * up < st.v ? 7 : 4)); st.tv = sp('tv', st.tv, st.turn * up, 6)   // speed and turning build up and die down; cats brake harder than they speed up
     st.yaw += st.tv * dt
     st.x += Math.sin(st.yaw) * st.v * dt; st.z += Math.cos(st.yaw) * st.v * dt
     const G = st.G, flight = G.gallop * .025 * Math.max(0, Math.sin(st.phase * Math.PI * 2 - 1.2))   // the gallop's flight phase
+    if (Math.hypot(st.x - root.position.x, st.z - root.position.z) > .1) for (const l of legs) st.feet[l.k].init = false   // put somewhere else in one go: the paws come along
     root.position.set(st.x, st.y + flight * st.gw + st.lift, st.z); root.rotation.y = st.yaw
     root.updateMatrixWorld(true)
 
@@ -314,7 +340,7 @@ export function makeCat(rig, { height = .3 } = {}) {
     if ((st.nextEar -= dt) < 0) { st.nextEar = 2 + Math.random() * 5; st.ear = [(Math.random() - .5) * .8 * awake, (Math.random() - .5) * .8 * awake] }
     st.gw = J ? Math.max(0, st.gw - dt * 6) : smooth(clamp(Math.hypot(st.v, Math.abs(st.tv) * .1) / .12))   // legs walk as much as the body moves or turns; a jump hands the legs over to the leap (and the paws re-plant after it)
     for (const i of [0, 1]) { st.eye[i] = sp('eye' + i, st.eye[i], st.sacc[i], 16); st.earS[i] = sp('ear' + i, st.earS[i], st.ear[i], 9) }
-    if (st.gw > .01) gait(dt); else for (const l of legs) st.feet[l.k].init = false
+    if (st.gw > .01) gait(dt)
     const ph = st.phase * Math.PI * 2, sw = Math.sin(ph), swF = Math.sin(ph + Math.PI * .4)   // hind and front pairs, a fifth of a stride apart
     // hips and shoulders each dip as their paws land (twice a stride, about 1 cm), the shoulders 20 % of a stride later: the trunk rocks
     const bH = st.gw * G.bob * (1 + Math.cos(4 * Math.PI * st.phase)) / 2 * (1 - G.gallop), bF = st.gw * G.bob * .8 * (1 + Math.cos(4 * Math.PI * (st.phase - .2))) / 2 * (1 - G.gallop)
@@ -381,16 +407,21 @@ export function makeCat(rig, { height = .3 } = {}) {
         toe = root.worldToLocal(wp(B.jaw).add(V(0, -.015, .01).applyQuaternion(root.getWorldQuaternion(qr))))
         joint = toe.clone().add(V(0, -.02, -.03))
       }
-      for (const [c, w, nm] of [[cur.toe, toe, 't'], [cur.joint, joint, 'j']]) for (const a of 'xyz') c[a] = sp(l.k + nm + a, c[a], w[a], J || sw0 ? 16 : 5.5)
-      let toeL = cur.toe.clone(), jointL = cur.joint.clone()
-      if (st.gw > .01) {
-        const f = st.feet[l.k], st0 = legTarget(l, POSES.stand), offs = st0.joint.clone().sub(st0.toe)
-        const gToe = root.worldToLocal(f.cur.clone()), gJoint = gToe.clone().add(offs.clone().applyAxisAngle(V(1, 0, 0), (l.front ? 1.5 : .8) * Math.sin(Math.PI * Math.min(1, f.s * 1.35)) ** 2))   // the paw curls back under the wrist / hock, then reaches out
-        toeL.lerp(gToe, st.gw); jointL.lerp(gJoint, st.gw)
-        if (l.front) {   // the shoulder blade rides up while its leg carries the weight, drops while it swings
-          const sc = B[l.chain[0].replace('humerous', 'scap')], up = .005 * st.gw * (1 - 2 * Math.sin(Math.PI * f.s) ** 2)
-          sc.position.copy(rest[l.chain[0].replace('humerous', 'scap')].local).add(V(0, up, 0).applyQuaternion(qr).applyQuaternion(sc.parent.getWorldQuaternion(qa).invert()).divideScalar(o.scale.x * model.scale.x))
-        }
+      const f = st.feet[l.k], walking = st.gw > .01, off = joint.clone().sub(toe), rate = J || sw0 ? 16 : 5.5
+      if (walking || (f.init || cur.toe.y < toe.y + .03) && !J && !sw0 && pose.frame !== 'girdle' && Math.abs(st.p.hipRoll) < .3 && !(st.pose === 'groom' && l.k === 'fL')) {   // on its paws: they stand still in the world and move only by stepping
+        if (!walking) shuffle(l, root.localToWorld(toe.clone()), dt)
+        const had = cur.joint.clone().sub(cur.toe).applyAxisAngle(V(1, 0, 0), -(cur.curl ?? 0))
+        for (const a of 'xyz') { had[a] = sp(l.k + 'o' + a, had[a], off[a], rate); st.vel[l.k + 't' + a] = st.vel[l.k + 'j' + a] = 0 }
+        cur.curl = (.4 + ((l.front ? 1.5 : .8) - .4) * st.gw) * Math.sin(Math.PI * Math.min(1, f.s * (1.2 + .15 * G.trot))) ** 2   // the paw curls back under the wrist / hock, then reaches out
+        cur.toe.copy(root.worldToLocal(f.cur.clone())); cur.joint.copy(cur.toe).add(had.applyAxisAngle(V(1, 0, 0), cur.curl))
+      } else {
+        f.init = f.swing = false; cur.curl = 0
+        for (const [c, w, nm] of [[cur.toe, toe, 't'], [cur.joint, joint, 'j']]) for (const a of 'xyz') { c[a] = sp(l.k + nm + a, c[a], w[a], rate); st.vel[l.k + 'o' + a] = 0 }
+      }
+      const toeL = cur.toe.clone(), jointL = cur.joint.clone()
+      if (walking && l.front) {   // the shoulder blade rides up while its leg carries the weight, drops while it swings
+        const sc = B[l.chain[0].replace('humerous', 'scap')], up = .005 * st.gw * (1 - 2 * Math.sin(Math.PI * f.s) ** 2)
+        sc.position.copy(rest[l.chain[0].replace('humerous', 'scap')].local).add(V(0, up, 0).applyQuaternion(qr).applyQuaternion(sc.parent.getWorldQuaternion(qa).invert()).divideScalar(o.scale.x * model.scale.x))
       }
       solveLeg(l, root.localToWorld(toeL), root.localToWorld(jointL))
     }
@@ -401,8 +432,8 @@ export function makeCat(rig, { height = .3 } = {}) {
       for (const [n, r] of [['l_palm', .022], ['r_palm', .022], ['l_wrist', .02], ['r_wrist', .02], ['l_ankle', .02], ['r_ankle', .02], ['l_ball', .02], ['r_ball', .02], ['spine_2', .07], ['spine_4', .065], ['hips', .065]]) low = Math.min(low, wp(B[n]).y - r)
       need = clamp(st.y + st.lift - low, 0, .14)
     }
-    const up = Math.max(0, need - st.lift)
-    if (up > 0) { st.lift = need; root.position.y += up; root.updateMatrixWorld(true) }   // up at once, this frame (the pose is already there)
+    const rise = Math.max(0, need - st.lift)
+    if (rise > 0) { st.lift = need; root.position.y += rise; root.updateMatrixWorld(true) }   // up at once, this frame (the pose is already there)
     else st.lift += (need - st.lift) * Math.min(1, dt * 6)   // down gently
     st.paws = ['l_palm', 'r_palm'].map(n => wp(B[n]))
   }

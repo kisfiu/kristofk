@@ -91,7 +91,7 @@ const WINDOW = V(-1.75, 1.15, -.68)   // the big window over the window seat
 const RADIATOR = V(-1.47, .2, -.68)
 
 export function makeBrain(cat, room, { sky = { state: () => ({}) }, calm = false, type = () => {} } = {}) {   // type(ch): a letter the cat typed on the keyboard (null: it is done)
-  cat.state.keepIn = p => { const y = p.y; room.pushOut(p, .08, true); p.y = y }
+  cat.state.keepIn = p => { const y = p.y, s = here(); room.pushOut(p, .08, true); p.y = y; if (s.rim) { p.x = clamp(p.x, s.x0 + .025, s.x1 - .025); p.z = clamp(p.z, s.z0 + .025, s.z1 - .025) } }   // in the box: on its floor, not through its sides
   const st = cat.state, steps = [], solid = room.surfaces.filter(s => s.name !== 'floor' && room.blocks.some(b => b.name === s.name))   // real furniture, full footprint (the other blocks are floor the camera can't see)
   let doing = 'start', look = null, kind = 'start', stepMood = {}, heard = { mood: {}, t: 0 }
   const needs = { energy: rnd(.5, .9), hunger: rnd(.1, .4), thirst: rnd(.1, .4), play: rnd(.2, .5), affection: rnd(.2, .5), curiosity: rnd(.3, .6), warmth: rnd(.6, .9) }
