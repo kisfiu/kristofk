@@ -607,10 +607,7 @@ export function initPinball(el: HTMLElement) {
         }
         const out = CACHES[st.hole].out;
         const l = Math.hypot(out.x, out.y);
-        ball.setActive(true);
         ball.setLinearVelocity({ x: (out.x / l) * 15, y: (out.y / l) * 15 });
-        holeFree[st.hole] = simTime + 0.6;
-        st.held = 0;
         continue;
       }
       const p = ball.getPosition();

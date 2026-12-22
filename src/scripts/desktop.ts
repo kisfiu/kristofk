@@ -110,7 +110,8 @@ function minimize(w: HTMLElement) {
 
 function close(w: HTMLElement) {
   w.hidden = true;
-  w.classList.remove("active", "max");
+  w.classList.remove("active");
+  if (w.classList.contains("max")) toggleMax(w); // the button says Maximize again next time
   taskFor(w)?.remove();
   activateTop();
   if (location.hash === `#${w.id.slice(4)}`) history.replaceState(null, "", location.pathname);
@@ -666,7 +667,7 @@ function logOn(r: Role) {
 function logOff() {
   $("#start-menu")?.hidePopover();
   if (balloon.matches(":popover-open")) balloon.hidePopover();
-  for (const w of visible()) close(w);
+  for (const b of tasks.querySelectorAll<HTMLElement>("[data-win]")) close(document.getElementById(b.dataset.win!)!); // minimized ones too
   vt(() => {
     root.dataset.welcome = "1";
   });

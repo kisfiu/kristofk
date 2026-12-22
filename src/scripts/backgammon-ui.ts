@@ -262,11 +262,14 @@ export function startBackgammon(host: HTMLElement, api: ZoneApi): () => void {
     if (canDouble(cube, bot, match) && botDoubles(pos, bot, skill)) {
       phase = "wait";
       render();
-      const a = await api.ask(
-        TITLE,
-        `${opp.name} doubles the stakes to ${cube.value * 2} points.\nAccept, or resign and give up ${cube.value}?`,
-        ["Accept", "Resign"],
-      );
+      let a = "";
+      // Esc is no answer: ask again rather than give up the game
+      while (!a && !done)
+        a = await api.ask(
+          TITLE,
+          `${opp.name} doubles the stakes to ${cube.value * 2} points.\nAccept, or resign and give up ${cube.value}?`,
+          ["Accept", "Resign"],
+        );
       if (done) return;
       if (a !== "Accept") return gameOver(bot, cube.value, "You declined the double.");
       cube = take(cube, me);

@@ -78,7 +78,7 @@ export function press(stack: Frame[], key: Key, menu: PhoneNode[], maxScroll = 0
       return [stack, null];
     case "menu": {
       const n = menu.length;
-      if (/^[1-9]$/.test(key)) return enter([...rest, { ...top, sel: Number(key) - 1 }], menu[Number(key) - 1]);
+      if (menu[Number(key) - 1]) return enter([...rest, { ...top, sel: Number(key) - 1 }], menu[Number(key) - 1]);
       if (key === "ok" || key === "soft-l") return enter(stack, menu[top.sel]);
       if (key === "soft-r" || key === "clear") return back();
       const step = { left: -1, right: 1, up: -COLS, down: COLS }[key as string];
@@ -86,7 +86,7 @@ export function press(stack: Frame[], key: Key, menu: PhoneNode[], maxScroll = 0
     }
     case "list": {
       const items = top.node.items ?? [];
-      if (/^[1-9]$/.test(key)) return enter([...rest, { ...top, sel: Number(key) - 1 }], items[Number(key) - 1]);
+      if (items[Number(key) - 1]) return enter([...rest, { ...top, sel: Number(key) - 1 }], items[Number(key) - 1]);
       if (key === "ok" || key === "soft-l" || key === "right") return enter(stack, items[top.sel]);
       if (key === "soft-r" || key === "clear" || key === "left") return back();
       const step = { up: -1, down: 1 }[key as string];

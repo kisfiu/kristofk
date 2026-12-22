@@ -30,6 +30,7 @@ describe("razr os", () => {
     expect(top(s)).toMatchObject({ screen: "list", node: { label: "Hobbies" } });
     expect(top(run(["soft-r"], s)[0])).toEqual({ screen: "menu", sel: 3 });
     expect(run(["end"], s)[0]).toEqual(idle());
+    expect(run(["9"], s)[0]).toEqual(s); // Hobbies has no ninth item: the key does nothing
   });
 
   it("idle soft keys and side keys reach Contacts, Messages and the Web list", () => {

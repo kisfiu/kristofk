@@ -59,6 +59,7 @@ test("nonprofit opens NGOs; log off closes windows and shows the users again", a
   await page.getByRole("button", { name: "Skip" }).click();
   await page.getByRole("button", { name: /Nonprofit cooperation/ }).click();
   await expect(page.getByRole("dialog", { name: "NGOs" })).toBeVisible();
+  await page.locator(".window.active").getByRole("button", { name: "Minimize" }).click(); // minimized ones close too
   await page.getByRole("button", { name: "start" }).click();
   await page.getByRole("button", { name: /Log off/ }).click();
   await expect(page.locator("#welcome")).toBeVisible();
@@ -66,6 +67,7 @@ test("nonprofit opens NGOs; log off closes windows and shows the users again", a
   await page.getByRole("button", { name: /Other, guest/ }).click();
   await expect(page.locator("#welcome")).toBeHidden();
   await expect(page.locator(".window:not([hidden])")).toHaveCount(0);
+  await expect(page.locator("#tasks [data-win]")).toHaveCount(0);
 });
 
 test("reduced motion skips the boot animation but still asks who you are", async ({ page }) => {
@@ -472,6 +474,10 @@ test("windows resize from the corner; maximize fills the whole desktop, also aft
   const cv = page.locator("#win-cv");
   await cv.getByRole("button", { name: "Maximize" }).click();
   await expect.poll(async () => (await cv.boundingBox())?.height).toBe(height - taskbar);
+  // closed while maximized, it opens at its normal size again, and the button says so
+  await cv.getByRole("button", { name: "Close" }).click();
+  await win.getByRole("button", { name: /Open CV/ }).click();
+  await expect(cv.getByRole("button", { name: "Maximize" })).toBeVisible();
 });
 
 test("the first line of Rotary and My Resume fits on one line", async ({ page, isMobile }) => {
@@ -901,6 +907,39 @@ test("Solitaire: XP deal, Draw Three, Options redeal with Draw One, secret win a
   await page.getByRole("button", { name: "OK" }).click();
 });
 
+test("FreeCell: a stuck deal counts as lost only when you give it up, not while Undo can save it", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "played with the keyboard");
+  await skipBoot(page);
+  await openIcon(page, "Games", isMobile);
+  await openIcon(page, "FreeCell", isMobile);
+  const win = page.locator(".window.active");
+  await win.getByRole("menuitem", { name: "Game" }).click();
+  await page.getByRole("menuitem", { name: "Select Game…" }).click();
+  await page.getByLabel(/Select a game number/).fill("2");
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect(win.locator("[data-dealno]")).toHaveText("Game #2");
+  // four cards into the free cells: deal 2 has no move left
+  const stats = page.getByRole("dialog", { name: "FreeCell Statistics" });
+  for (const col of "4641") {
+    await page.keyboard.press(col);
+    await page.keyboard.press("0");
+  }
+  await page.getByRole("button", { name: "No", exact: true }).click();
+  await page.keyboard.press("F4");
+  await expect(stats).toContainText("lost 0");
+  await page.getByRole("button", { name: "OK" }).click();
+  await page.keyboard.press("F10"); // Undo, then get stuck again and give up
+  await page.keyboard.press("1");
+  await page.keyboard.press("0");
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(win.locator("[data-left]")).toHaveText("Cards Left: 52");
+  await page.keyboard.press("F4");
+  await expect(stats).toContainText("lost 1");
+});
+
 test("FreeCell: numbered deal, click-to-move into a free cell, Select Game, statistics", async ({ page, isMobile }) => {
   await skipBoot(page);
   await openIcon(page, "Games", isMobile);
@@ -1204,7 +1243,13 @@ test("Game Zone: Internet Spades, Show Cards, bid, lead a card, Last Trick, Auto
   await expect(hand).toHaveCount(11, { timeout: 10000 });
   await win.getByRole("menuitem", { name: "Game" }).click();
   await page.getByRole("menuitem", { name: "Show Score" }).click();
-  await expect(page.getByRole("dialog", { name: "Score History" })).toBeVisible();
+  const history = page.getByRole("dialog", { name: "Score History" });
+  await expect(history).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(history).toBeHidden();
+  // leaving asks first, in the Zone's message box (the bid box in the table is also a [data-ask])
+  await win.getByRole("button", { name: /Back/ }).click();
+  await expect(win.locator("dialog[data-ask]")).toBeVisible();
 });
 
 test("pipeline game starts its timer on the first click", async ({ page, isMobile }) => {

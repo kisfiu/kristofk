@@ -237,12 +237,11 @@ export function initFreeCell(el: HTMLElement) {
       bar?.classList.add("fc-flash");
       say("Only one move left.");
     } else if (!left) {
-      tally(false);
       beep("error");
       if (
         (await ask("Game Over", "No moves left. This deal is stuck.\nPlay this game again?", ["Yes", "No"])) === "Yes"
       )
-        deal(g.deal);
+        void command("restart");
     }
   }
 
@@ -337,8 +336,11 @@ export function initFreeCell(el: HTMLElement) {
       d.returnValue = ""; // Esc would otherwise keep the last button pressed
       d.showModal();
       input.select();
-    } else if (cmd === "restart") deal(g.deal);
-    else if (cmd === "undo") {
+    } else if (cmd === "restart") {
+      // a stuck deal is lost only now: until then Undo can still save it
+      if (!legalMoves(g).length) tally(false);
+      deal(g.deal);
+    } else if (cmd === "undo") {
       if (undo(g)) render();
     } else if (cmd === "stats") showStats();
     else if (cmd === "options") {

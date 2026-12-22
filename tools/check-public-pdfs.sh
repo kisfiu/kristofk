@@ -8,15 +8,23 @@
 # Default: every tracked PDF, page, script and component. PDFs need pdftotext (poppler-utils).
 set -eu
 cd "$(dirname "$0")/.."
-[ "$#" -gt 0 ] || set -- $(git ls-files -- '*.pdf' 'src/*.md' 'src/*.ts' 'src/*.astro' 'public/*.html' 'public/*.js' ':!public/catgpt/vendor')
+# one name per line, as it is: names with a space or an accent (Kristóf CV.pdf) must be checked too
+set -f
+IFS='
+'
+[ "$#" -gt 0 ] || set -- $(git -c core.quotePath=false ls-files -- ':(icase)*.pdf' 'src/*.md' 'src/*.ts' 'src/*.astro' 'public/*.html' 'public/*.js' ':!public/catgpt/vendor')
 ANY='[+(0-9][0-9 ()/.+-]{7,}[0-9]'
 PHONE='(\+|\(\+|\b0[06])[0-9 ()/.+-]{7,}[0-9]'
 count() { grep -oE "$1" | tr -cd '0-9\n' | awk 'length >= 9' | wc -l; }
 status=0
 for f in "$@"; do
-  [ -e "$f" ] || continue
+  if [ ! -e "$f" ]; then
+    echo "::error::$f could not be checked: file not found"
+    status=1
+    continue
+  fi
   case "$f" in
-    *.pdf)
+    *.[pP][dD][fF])
       text=$(pdftotext "$f" -)
       hits=$(($(printf '%s\n' "$text" | count "$ANY") + $(printf '%s\n' "$text" | tr '\n' ' ' | count "$PHONE"))) ;;
     *.md) hits=$(count "$ANY" < "$f") ;;

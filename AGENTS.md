@@ -40,7 +40,9 @@ npm run build && npm run lighthouse                      # perf/a11y/BP/SEO must
 | Job | File |
 |---|---|
 | Page shell, boot, welcome, taskbar, Start menu, wallpaper, windows | `src/pages/index.astro` |
-| Windows, icons (drag, grid snap, selection), calendar, balloons, boot/log on/shut down, talking animals | `src/scripts/desktop.ts` (exports `open`, `store`, `Role`, `role`) |
+| Windows, icons (drag, grid snap, selection), balloons, boot/log on/shut down | `src/scripts/desktop.ts` (exports `open`, `store`, `Role`, `role`) |
+| Taskbar clock and calendar | `src/scripts/clock-ui.ts`, `clock-logic.ts` (+ test) |
+| Talking animals on the wallpaper | `src/scripts/animals.ts` |
 | Racka the helper (menu, tour, tips, R key) | `src/scripts/helper.ts`, `src/components/Helper.astro` |
 | Live weather fetch, tray, Weather window, lightning bolt mover | `src/scripts/weather.ts` |
 | WMO code → look (`clear partly cloudy fog rain snow storm`), labels, icons | `src/scripts/weather-codes.ts` (+ test) |
@@ -79,7 +81,7 @@ localStorage `kk-visits`, `kk-icons` (`kk-icons-phone` on phones), `kk-place` (t
 - **Wallpaper / weather look:** see the next section.
 - **Renovator XP game** (the hidden mini-game, deleted 2026-12-19): restore its files from commit `7a8b87a`
   (`git checkout 7a8b87a -- src/scripts/renovation-*.ts src/components/Renovation.astro`), plus `renovation` in the `app` enum, its `i-renovator` icon, an item and a branch in `index.astro`.
-- **Talking animal lines:** `sayings` in `desktop.ts`. Racka's lines: `tips`, `tour`, `who` in `helper.ts`.
+- **Talking animal lines:** `sayings` in `animals.ts`. Racka's lines: `tips`, `tour`, `who` in `helper.ts`.
   Facts about Kristóf must come from his CV or what he said. Don't invent achievements.
 - **After any visible change:** screenshot it with Playwright (mock the weather route) and show it.
   The owner checks visuals, and wording matters to him.
