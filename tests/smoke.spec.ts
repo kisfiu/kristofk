@@ -1093,6 +1093,29 @@ test("Game Zone: Internet → Favorites → Zone → Internet Reversi against a 
   await expect(win.locator("[data-ie-address]")).toHaveValue("kk://zone");
 });
 
+test("Game Zone: the game list takes no clicks until the Zone's code has loaded", async ({ page, isMobile }) => {
+  let release = () => {};
+  const loaded = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(/zone-ui.*\.js/, async (r) => {
+    await loaded;
+    await r.continue();
+  });
+  await skipBoot(page);
+  await openIcon(page, "Internet", isMobile);
+  const win = page.getByRole("dialog", { name: /Internet/ });
+  await win.getByRole("button", { name: "Skip" }).click();
+  await win.getByRole("button", { name: /Surf with me/ }).click();
+  await win.getByRole("button", { name: /KK Game Zone/ }).click();
+  await expect(win.locator(".zone-games")).toBeVisible();
+  const click = win.locator('[data-zone-game="spades"]').click(); // waits until the list takes clicks
+  await page.waitForTimeout(500);
+  release();
+  await click;
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+});
+
 test("Game Zone: Internet Checkers, pick a piece and step forward, Offer Draw toggles", async ({ page, isMobile }) => {
   test.setTimeout(45_000);
   await skipBoot(page);

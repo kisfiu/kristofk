@@ -349,6 +349,7 @@ export function initZone(
     const b = (e.target as Element).closest<HTMLButtonElement>("[data-zone-game]");
     if (b) void enter(b.dataset.zoneGame!);
   });
+  $(".zone-games").inert = false; // off in the markup: a click before this code loaded would be lost
   $("[data-zone-say]").addEventListener("change", (e) => {
     const s = e.target as HTMLSelectElement;
     const text = s.value;

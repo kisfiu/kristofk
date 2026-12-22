@@ -2467,6 +2467,9 @@
     font-size: 16px;
     color: #0b3d91;
   }
+  .zone-games[inert] {
+    opacity: 0.5;
+  }
   .zone-games {
     display: grid;
     gap: 6px;
