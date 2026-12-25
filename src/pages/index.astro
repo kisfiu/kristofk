@@ -31,6 +31,7 @@ const users = [
   { role: "nonprofit", name: "Nonprofit cooperation", hint: "Invisible School and Rotary", icon: "hands" },
   { role: "guest", name: "Other, guest", hint: "Just looking around", icon: "guest" },
 ];
+const home = new URL(`${import.meta.env.BASE_URL.replace(/\/?$/, "/")}`, Astro.site);
 const description =
   "Kristóf Kovács: Developer Experience Engineer, founder of the Invisible School, Rotarian. A personal site that boots like it's 2003.";
 ---
@@ -43,7 +44,10 @@ const description =
     <meta name="description" content={description} />
     <meta property="og:title" content="KK · Kristóf Kovács" />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL(`${import.meta.env.BASE_URL.replace(/\/?$/, "/")}profile.jpg`, Astro.site)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={home} />
+    <meta property="og:image" content={new URL("profile.jpg", home)} />
+    <link rel="canonical" href={home} />
     <meta name="theme-color" content="#245edb" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <script is:inline>
@@ -186,7 +190,7 @@ const description =
     </footer>
 
     <div id="start-menu" class="start-menu" popover>
-      <header><img src="profile.jpg" alt="" width="40" height="40" /><b>Kristóf Kovács</b></header>
+      <header><img src="profile.jpg" alt="" width="40" height="40" loading="lazy" /><b>Kristóf Kovács</b></header>
       <ul>
         {desktop.map((i) => (
           <li><button type="button" data-open={i.data.opens ?? i.id}><Icon name={i.data.icon} size={24} />{i.data.label ?? i.data.title}</button></li>

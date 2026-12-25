@@ -23,7 +23,7 @@ const { links } = Astro.props;
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset="surf/still.png" />
         <source srcset="surf/loop.webp" type="image/webp" />
-        <img src="surf/loop.gif" width="576" height="384" alt="Pixel-art Kristóf surfing in front of a big wave, saying: Surfing the internet? Surf with me!" />
+        <img src="surf/loop.gif" width="576" height="384" loading="lazy" alt="Pixel-art Kristóf surfing in front of a big wave, saying: Surfing the internet? Surf with me!" />
       </picture>
     </button>
     <img class="ie-away" data-ie-screen="away" hidden alt="Kristóf surfs away as the wave breaks" width="576" height="384" />

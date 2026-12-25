@@ -99,7 +99,7 @@ THIS SOFTWARE.
 
 ## Studio Small 09 HDRI (Poly Haven)
 
-Studio lighting for the Mobile Version phone (`src/assets/razr/studio_small_09_1k.hdr`).
+Studio lighting for the Mobile Version phone (`src/assets/razr/studio_small_09_512.hdr`, halved to 512 × 256).
 https://polyhaven.com/a/studio_small_09 — CC0 1.0 (public domain), no attribution required.
 
 ## "Cat [Murdered: Soul Suspect]" by mark2580 (Sketchfab)
