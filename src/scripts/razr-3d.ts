@@ -23,7 +23,7 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
-import hdri from "../assets/razr/studio_small_09_1k.hdr?url";
+import hdri from "../assets/razr/studio_small_09_512.hdr?url";
 import { draw, drawCli, loadIcons, loadWallpaper } from "./razr-draw";
 import { buildRazr, OPEN } from "./razr-model";
 import { type Frame, idle, type Key, type PhoneNode, press, screenText } from "./razr-os";
