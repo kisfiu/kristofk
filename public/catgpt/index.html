@@ -33,11 +33,11 @@
 </head>
 <body>
 <canvas id="c" aria-label="An orange cat living in a crooked attic bedroom under a glass roof, with a desk and an old computer at the front"></canvas>
-<div id="note">catGPT</div>
+<div id="note">catGPT · waking the cat…</div>
 <button id="tidy">Tidy up</button>
 <button id="cmds" aria-expanded="false" aria-controls="cmdlist">Commands</button>
 <div id="cmdlist" hidden></div>
-<form id="talk" autocomplete="off">
+<form id="talk" autocomplete="off" onsubmit="return false">   <!-- Enter before the cat has loaded must not reload the page -->
   <p id="last" aria-hidden="true"></p>
   <label for="say" class="sr">Say something to the cat</label>
   <input id="say" maxlength="200" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
